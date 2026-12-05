@@ -452,7 +452,7 @@ ${link}
 HOW TO ACCESS THE PORTAL:
 1. Click the Direct Registration & Sign-In link above.
 2. Because your account is pre-approved, you can Sign In immediately using your Email (${recipientEmail}) and Temporary Password (${tempPw}), OR complete the Registration tab to set your own custom password.
-3. Complete your required Station Checklists, Spin-the-Wheel 15s Pop-Up Quiz, and the 50-Question All-SOP Review Quiz to achieve "Ready for Certification Exam from Head Office" status.
+3. Complete your required Station Checklists, Spin-the-Wheel Pop-Up Quiz, and the 50-Question All-SOP Review Quiz to achieve "Ready for Certification Exam from Head Office" status.
 
 Warm regards,
 ${currentUser.displayName || 'Imperial Kitchen Group L&D Department'}

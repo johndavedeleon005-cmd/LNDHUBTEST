@@ -427,7 +427,6 @@ interface FullDataComplianceGameProps {
   onToggleFullViewport?: (full: boolean) => void;
 }
 
-const QUESTION_TIME_LIMIT = 15.0; // 15-second strict countdown per question
 const TOTAL_ROUND_QUESTIONS = 10;
 
 export const FullDataComplianceGame: React.FC<FullDataComplianceGameProps> = ({
@@ -521,16 +520,14 @@ export const FullDataComplianceGame: React.FC<FullDataComplianceGameProps> = ({
   const [correctCount, setCorrectCount] = useState<number>(0);
   const [masteredCodes, setMasteredCodes] = useState<string[]>([]);
 
-  // Active Wheel Landed Category & 15s Pop-Up Quiz State
+  // Active Wheel Landed Category & Pop-Up Quiz State
   const [landedSlice, setLandedSlice] = useState<WheelCategorySlice | null>(null);
   const [activeQuestion, setActiveQuestion] = useState<QuizQuestionItem | null>(null);
-  const [timeLeft, setTimeLeft] = useState<number>(QUESTION_TIME_LIMIT);
   const [selectedOption, setSelectedOption] = useState<number | null>(null);
-  const [answerOutcome, setAnswerOutcome] = useState<'correct' | 'wrong' | 'timeout' | null>(null);
+  const [answerOutcome, setAnswerOutcome] = useState<'correct' | 'wrong' | null>(null);
   const [lastEarnedPoints, setLastEarnedPoints] = useState<number>(0);
 
   const usedQuestionIdsRef = useRef<Set<string>>(new Set());
-  const lastWholeSecondRef = useRef<number>(15);
 
   // Canvas & 60fps Wheel Physics Simulation Ref
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -653,14 +650,12 @@ export const FullDataComplianceGame: React.FC<FullDataComplianceGameProps> = ({
       spawnCanvasBurst(canvasW * 0.5, canvasH * 0.48, slice.accentColor, 36, 1.25);
 
       const q = pickQuestionForSlice(slice);
-      // Open the 15-Second Pop-Up Quiz after a brief 550ms celebratory beat so the player sees the slice lock in
+      // Open the Pop-Up Quiz after a brief 550ms celebratory beat so the player sees the slice lock in
       setTimeout(() => {
         if (shellStateRef.current !== 'WHEEL_STAGE') return;
         setActiveQuestion(q);
         setSelectedOption(null);
         setAnswerOutcome(null);
-        setTimeLeft(QUESTION_TIME_LIMIT);
-        lastWholeSecondRef.current = Math.ceil(QUESTION_TIME_LIMIT);
         setQuestionNumber((prev) => prev + 1);
         setShellState('QUIZ_POPUP');
       }, 550);
@@ -668,7 +663,7 @@ export const FullDataComplianceGame: React.FC<FullDataComplianceGameProps> = ({
     [pickQuestionForSlice, spawnCanvasBurst]
   );
 
-  // Submit an Answer in the 15-Second Pop-Up Quiz
+  // Submit an Answer in the Pop-Up Quiz
   const handleSelectQuizOption = useCallback(
     (optionIdx: number) => {
       if (!activeQuestion || answerOutcome !== null) return;
@@ -683,9 +678,8 @@ export const FullDataComplianceGame: React.FC<FullDataComplianceGameProps> = ({
         if (nextStreak > maxStreak) setMaxStreak(nextStreak);
         setCorrectCount((c) => c + 1);
 
-        const speedBonus = Math.round(timeLeft * 20);
         const streakBonus = Math.min(300, (nextStreak - 1) * 50);
-        const earned = (250 + speedBonus + streakBonus) * mult;
+        const earned = (350 + streakBonus) * mult;
 
         setLastEarnedPoints(earned);
         setAnswerOutcome('correct');
@@ -727,7 +721,7 @@ export const FullDataComplianceGame: React.FC<FullDataComplianceGameProps> = ({
         sfxRef.current.playWrongOrTimeout();
       }
     },
-    [activeQuestion, answerOutcome, highScore, landedSlice, maxStreak, spawnCanvasBurst, streak, timeLeft]
+    [activeQuestion, answerOutcome, highScore, landedSlice, maxStreak, spawnCanvasBurst, streak]
   );
 
   // Proceed after answering a Pop-Up Quiz question
@@ -746,46 +740,6 @@ export const FullDataComplianceGame: React.FC<FullDataComplianceGameProps> = ({
     setAnswerOutcome(null);
     setShellState('WHEEL_STAGE');
   }, [lives, questionNumber]);
-
-  // 15-Second High-Precision Countdown Timer when QUIZ_POPUP is active
-  useEffect(() => {
-    if (shellState !== 'QUIZ_POPUP' || !activeQuestion || answerOutcome !== null) {
-      return;
-    }
-
-    let rafId = 0;
-    let prevTime = performance.now();
-
-    const tickTimer = (now: number) => {
-      const dt = Math.min((now - prevTime) / 1000, 0.05);
-      prevTime = now;
-
-      setTimeLeft((prev) => {
-        const next = Math.max(0, prev - dt);
-        const whole = Math.ceil(next);
-        if (whole < lastWholeSecondRef.current && whole > 0 && whole <= 5) {
-          lastWholeSecondRef.current = whole;
-          sfxRef.current.playCountdownTick(whole <= 3);
-        }
-        if (next <= 0) {
-          // 15 Seconds Expired!
-          setStreak(0);
-          setLastEarnedPoints(0);
-          setAnswerOutcome('timeout');
-          setLives((l) => Math.max(0, l - 1));
-          wheelSimRef.current.shakeIntensity = 14;
-          sfxRef.current.playWrongOrTimeout();
-          return 0;
-        }
-        return next;
-      });
-
-      rafId = requestAnimationFrame(tickTimer);
-    };
-
-    rafId = requestAnimationFrame(tickTimer);
-    return () => cancelAnimationFrame(rafId);
-  }, [shellState, activeQuestion, answerOutcome]);
 
   const toggleMute = useCallback(() => {
     setIsMuted((prev) => {
@@ -1230,7 +1184,7 @@ export const FullDataComplianceGame: React.FC<FullDataComplianceGameProps> = ({
             <div className="flex flex-col items-center gap-2 pb-1">
               {landedSlice && (
                 <div className="bg-slate-950/95 border border-amber-400 rounded-xl px-4 py-1.5 text-xs font-mono font-bold text-amber-300 shadow-lg">
-                  Category Locked: {landedSlice.label} ({landedSlice.subCode}) — Opening 15s Pop-Up Quiz…
+                  Category Locked: {landedSlice.label} ({landedSlice.subCode}) — Opening Pop-Up Quiz…
                 </div>
               )}
 
@@ -1247,7 +1201,7 @@ export const FullDataComplianceGame: React.FC<FullDataComplianceGameProps> = ({
                 </button>
 
                 <span className="hidden sm:inline text-xs font-mono text-slate-400">
-                  15s Time Limit per Pop-Up Question · Keys 1-4 Answer
+                  Self-Paced Pop-Up Question · Keys 1-4 Answer
                 </span>
               </div>
             </div>
@@ -1256,12 +1210,12 @@ export const FullDataComplianceGame: React.FC<FullDataComplianceGameProps> = ({
       )}
 
       {/* =====================================================================
-          15-SECOND POP-UP QUIZ MODAL (SPRINGS OPEN WHEN WHEEL LANDS ON CATEGORY)
+          POP-UP QUIZ MODAL (SPRINGS OPEN WHEN WHEEL LANDS ON CATEGORY)
          ===================================================================== */}
       {shellState === 'QUIZ_POPUP' && activeQuestion && (
         <div className="absolute inset-0 bg-slate-950/80 flex items-center justify-center p-4 z-30">
           <div className="w-full max-w-2xl bg-slate-900 border-2 border-amber-500/70 rounded-2xl p-5 sm:p-6 space-y-4 shadow-2xl">
-            {/* Top Header: Selected Wheel Category + 15-Second Countdown Clock */}
+            {/* Top Header: Selected Wheel Category */}
             <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-800">
               <div className="space-y-0.5">
                 <div className="text-xs font-mono font-bold text-amber-400">
@@ -1273,35 +1227,9 @@ export const FullDataComplianceGame: React.FC<FullDataComplianceGameProps> = ({
                 </div>
               </div>
 
-              {/* 15.0s Tabular Countdown Readout */}
-              <div
-                className={`px-3.5 py-1.5 rounded-xl border font-mono font-extrabold text-sm sm:text-base tabular-nums flex items-center gap-2 ${
-                  timeLeft > 7
-                    ? 'bg-emerald-950/90 border-emerald-500/60 text-emerald-300'
-                    : timeLeft > 3.5
-                    ? 'bg-amber-950/90 border-amber-500/70 text-amber-300'
-                    : 'bg-red-950 border-red-500 text-red-300'
-                }`}
-              >
-                <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-                  <circle cx="12" cy="13" r="8" />
-                  <path d="M12 9V13L14.5 14.5" />
-                  <path d="M9 2H15" />
-                </svg>
-                <span>{timeLeft.toFixed(1)}s / 15.0s</span>
+              <div className="px-3.5 py-1.5 rounded-xl border bg-slate-950/90 border-amber-500/50 text-amber-300 font-mono font-extrabold text-xs sm:text-sm tabular-nums">
+                Question #{questionNumber} / {TOTAL_ROUND_QUESTIONS}
               </div>
-            </div>
-
-            {/* Smooth 15-Second Progress Bar */}
-            <div className="w-full h-2 rounded-full bg-slate-950 overflow-hidden border border-slate-800">
-              <div
-                className="h-full transition-colors duration-150"
-                style={{
-                  width: `${Math.max(0, Math.min(100, (timeLeft / QUESTION_TIME_LIMIT) * 100))}%`,
-                  backgroundColor:
-                    timeLeft > 7 ? '#10b981' : timeLeft > 3.5 ? '#f59e0b' : '#ef4444',
-                }}
-              />
             </div>
 
             {/* Question Prompt */}
@@ -1354,7 +1282,7 @@ export const FullDataComplianceGame: React.FC<FullDataComplianceGameProps> = ({
               })}
             </div>
 
-            {/* Instant Explanation & Spin-Next CTA once answered or timed out */}
+            {/* Instant Explanation & Spin-Next CTA once answered */}
             {answerOutcome !== null && (
               <div className="pt-3 border-t border-slate-800 space-y-3">
                 <div
@@ -1366,11 +1294,9 @@ export const FullDataComplianceGame: React.FC<FullDataComplianceGameProps> = ({
                 >
                   <div className="font-mono font-bold mb-1">
                     {answerOutcome === 'correct' &&
-                      `CORRECT! +${lastEarnedPoints} PTS (Speed Bonus Included)`}
+                      `CORRECT! +${lastEarnedPoints} PTS`}
                     {answerOutcome === 'wrong' &&
                       'INCORRECT RESPONSE (-1 Audit Life) — Review Official Standard:'}
-                    {answerOutcome === 'timeout' &&
-                      '15-SECOND TIME LIMIT EXPIRED (-1 Audit Life) — Review Official Standard:'}
                   </div>
                   <p className="text-slate-200">{activeQuestion.explanation}</p>
                 </div>
@@ -1465,10 +1391,10 @@ export const FullDataComplianceGame: React.FC<FullDataComplianceGameProps> = ({
                 className="text-3xl sm:text-5xl font-extrabold text-white tracking-tight"
                 style={{ textWrap: 'balance' }}
               >
-                Spin the Wheel: 15-Second Food Safety Pop-Up Quiz
+                Spin the Wheel: Food Safety Pop-Up Quiz
               </h1>
               <p className="text-sm sm:text-base text-slate-300 max-w-2xl mx-auto leading-relaxed">
-                Spin the 8-slice category wheel covering all {documents.length} Policies, SOPs, Guides, Station Checklists, and Floor Cheat-Sheets. Beat the 15-second pop-up timer on every question to build your streak.
+                Spin the 8-slice category wheel covering all {documents.length} Policies, SOPs, Guides, Station Checklists, and Floor Cheat-Sheets. Answer each pop-up question to build your streak.
               </p>
             </div>
 
@@ -1482,7 +1408,7 @@ export const FullDataComplianceGame: React.FC<FullDataComplianceGameProps> = ({
               </button>
 
               <div className="text-xs font-mono text-slate-400">
-                Space Spin Wheel · 1-4 Select Pop-Up Answer (15s Limit) · Tab Data Index · Esc Pause
+                Space Spin Wheel · 1-4 Select Pop-Up Answer · Tab Data Index · Esc Pause
               </div>
             </div>
           </div>

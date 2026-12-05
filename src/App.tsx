@@ -1069,10 +1069,10 @@ export default function App() {
                             </div>
                             <div className="min-w-0">
                               <span className="font-mono text-[10px] font-black text-emerald-700 dark:text-emerald-400 uppercase block truncate">
-                                SPIN THE WHEEL · 15S POP-UP QUIZ
+                                SPIN THE WHEEL · POP-UP QUIZ
                               </span>
                               <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
-                                All-Data Wheel &amp; 15s Quiz ({documents.length} Docs)
+                                All-Data Wheel &amp; Quiz ({documents.length} Docs)
                               </p>
                             </div>
                           </div>
@@ -1432,7 +1432,7 @@ export default function App() {
                     >
                       <Gamepad2 className="w-4 h-4" />
                       <span>
-                        Spin the Wheel: 15s Pop-Up Quiz ({documents.length} Docs)
+                        Spin the Wheel: Pop-Up Quiz ({documents.length} Docs)
                       </span>
                     </button>
                     <button

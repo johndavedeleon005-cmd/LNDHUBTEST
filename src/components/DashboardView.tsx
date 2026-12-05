@@ -366,10 +366,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   <Gamepad2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                   <div className="min-w-0">
                     <div className="text-sm font-semibold text-slate-900 dark:text-white">
-                      Spin the Wheel · 15s Pop-Up Quiz
+                      Spin the Wheel · Pop-Up Quiz
                     </div>
                     <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                      Category wheel with timed questions across all SOP data
+                      Category wheel with pop-up questions across all SOP data
                     </div>
                   </div>
                 </div>
