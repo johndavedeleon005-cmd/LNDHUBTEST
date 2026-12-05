@@ -17,7 +17,6 @@ import {
   Sparkles,
   FileText,
 } from 'lucide-react';
-import { TrainingCertificateModal } from './TrainingCertificateModal';
 
 interface ReceptionistChecklistGameProps {
   documents: FoodSafetyDoc[];
@@ -610,7 +609,6 @@ export const ReceptionistChecklistGame: React.FC<ReceptionistChecklistGameProps>
   const [score, setScore] = useState(0);
   const [streak, setStreak] = useState(0);
   const [completedSteps, setCompletedSteps] = useState<Record<string, boolean>>({});
-  const [isCertModalOpen, setIsCertModalOpen] = useState(false);
 
   // Sequencer mini-challenge state
   const [shuffledSequence, setShuffledSequence] = useState(() =>
@@ -1106,13 +1104,10 @@ export const ReceptionistChecklistGame: React.FC<ReceptionistChecklistGameProps>
               )}
 
               {isFinished && (
-                <button
-                  onClick={() => setIsCertModalOpen(true)}
-                  className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-red-500 text-slate-950 font-black text-xs sm:text-sm flex items-center gap-1.5 shadow-lg cursor-pointer"
-                >
-                  <Award className="w-4 h-4" />
-                  <span>Claim Receptionist Station Certificate</span>
-                </button>
+                <div className="px-4 py-2.5 rounded-xl bg-emerald-950/90 border border-emerald-500/60 text-emerald-300 font-black text-xs sm:text-sm flex items-center gap-1.5">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                  <span>Receptionist Station Workflow Mastered</span>
+                </div>
               )}
             </div>
           </div>
@@ -1218,20 +1213,6 @@ export const ReceptionistChecklistGame: React.FC<ReceptionistChecklistGameProps>
             </div>
           </div>
         </div>
-      )}
-
-      {/* Certificate Modal when all stages completed */}
-      {receptionistDoc && (
-        <TrainingCertificateModal
-          isOpen={isCertModalOpen}
-          onClose={() => setIsCertModalOpen(false)}
-          quizTitle={`${receptionistDoc.code}: ${receptionistDoc.title} — Station Master Simulation`}
-          staffName={staffName || 'Station Staff'}
-          staffPosition={staffPosition}
-          staffBranch={staffBranch}
-          score={totalSimSteps}
-          totalQuestions={totalSimSteps}
-        />
       )}
     </div>
   );

@@ -21,7 +21,6 @@ import {
   Lock,
   Sparkles,
 } from 'lucide-react';
-import { TrainingCertificateModal } from './TrainingCertificateModal';
 
 interface SpotTheHazardGameProps {
   documents: FoodSafetyDoc[];
@@ -1121,7 +1120,6 @@ export const SpotTheHazardGame: React.FC<SpotTheHazardGameProps> = ({
 
   const [bgmMuted, setBgmMuted] = useState(false);
   const [sfxMuted, setSfxMuted] = useState(false);
-  const [isCertModalOpen, setIsCertModalOpen] = useState(false);
 
   const svgRef = useRef<SVGSVGElement | null>(null);
   const audioRef = useRef<RetroAudioEngine | null>(null);
@@ -2728,17 +2726,14 @@ export const SpotTheHazardGame: React.FC<SpotTheHazardGameProps> = ({
             </div>
 
             <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-              <button
-                onClick={() => setIsCertModalOpen(true)}
-                className="px-5 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs border border-amber-200 flex items-center gap-2 whitespace-nowrap shrink-0"
-              >
-                <Award className="w-4 h-4" />
-                <span>CLAIM OFFICIAL L&amp;D CERTIFICATE</span>
-              </button>
+              <div className="px-4 py-2.5 rounded-xl bg-emerald-950/90 border border-emerald-500/60 text-emerald-300 font-black text-xs flex items-center gap-2 whitespace-nowrap shrink-0">
+                <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                <span>ZERO-CLUE BOH SAFETY CLEARANCE COMPLETE</span>
+              </div>
 
               <button
                 onClick={() => startNewGame(0)}
-                className="px-5 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs border border-slate-600 flex items-center gap-2 whitespace-nowrap shrink-0"
+                className="px-5 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs border border-amber-200 flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <RotateCcw className="w-4 h-4" />
                 <span>PLAY AGAIN</span>
@@ -2806,18 +2801,6 @@ export const SpotTheHazardGame: React.FC<SpotTheHazardGameProps> = ({
           })}
         </div>
       </div>
-
-      {/* Certificate Modal for Completing Spot the Hazard */}
-      <TrainingCertificateModal
-        isOpen={isCertModalOpen}
-        onClose={() => setIsCertModalOpen(false)}
-        staffName={staffName}
-        staffPosition={staffPosition}
-        staffBranch={staffBranch}
-        quizTitle="Hard Mode Spot the Hazard: Kitchen QA Audit"
-        score={totalResolvedHazards}
-        totalQuestions={totalHazardsInGame}
-      />
     </div>
   );
 };

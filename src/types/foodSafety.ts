@@ -116,6 +116,7 @@ export interface FoodSafetyDoc {
 
 export type AccountRole = 'master' | 'it' | 'staff';
 export type AccountStatus = 'pending' | 'approved' | 'rejected';
+export type ExamReadinessStatus = 'not_started' | 'ready_for_head_office_exam';
 
 export interface PortalUser {
   uid: string;
@@ -131,6 +132,27 @@ export interface PortalUser {
   createdAt: string;
   updatedAt: string;
   authProvider?: 'master_credentials' | 'it_credentials' | 'staff_credentials' | 'google';
+  examReadinessStatus?: ExamReadinessStatus;
+  reviewQuizScore?: number;
+  reviewQuizTotal?: number;
+  reviewQuizPercentage?: number;
+  reviewQuizCompletedAt?: string;
+}
+
+export interface ReviewQuizCompletionRecord {
+  id: string;
+  uid: string;
+  staffEmail: string;
+  staffName: string;
+  staffPosition: string;
+  staffBranch: string;
+  status: ExamReadinessStatus;
+  statusLabel: string;
+  score: number;
+  totalQuestions: number;
+  percentage: number;
+  sopsCoveredCount: number;
+  completedAt: string;
 }
 
 export interface ItFeatureFlags {
@@ -195,23 +217,5 @@ export interface ComplianceStats {
   guidesCount: number;
   readCount: number;
   bookmarkedCount: number;
-}
-
-export type CertificateVerificationStatus = 'verified' | 'revoked';
-
-export interface TrainingCertificateRecord {
-  id: string;
-  serialCode: string;
-  staffName: string;
-  staffEmail: string;
-  staffPosition: string;
-  staffBranch: string;
-  quizTitle: string;
-  score: number;
-  totalQuestions: number;
-  percentage: number;
-  status: CertificateVerificationStatus;
-  issuedAt: string;
-  verifiedBy: string;
 }
 

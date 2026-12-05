@@ -14,7 +14,7 @@ import {
   Zap,
   Gamepad2,
   Headphones,
-  Award,
+  ClipboardCheck,
   Sparkles,
   Crown,
   Cpu,
@@ -144,51 +144,51 @@ export const TOP_FEATURE_SCENES: FeatureVideoScene[] = [
     ctaLabel: 'Launch Audio Reader',
   },
   {
-    id: 'scene-certificates',
+    id: 'scene-review-quiz',
     chapterNumber: '05',
-    title: 'Certification Exam & Verifiable Serial Registry',
-    subtitle: 'Locked Official Staff Credentials & Master-Verified Serial Codes',
-    category: 'Assessment & Governance',
+    title: '50-Question All-SOP Review Quiz & Exam Readiness',
+    subtitle: 'Comprehensive Multi-SOP Prep Toward Head Office Certification',
+    category: 'Assessment & Exam Readiness',
     durationSec: 6,
     accentHex: '#eab308',
     secondaryHex: '#10b981',
-    badgeText: 'VERIFIABLE CERTIFICATES',
+    badgeText: 'READY FOR HEAD OFFICE EXAM',
     narrationText:
-      'Chapter 5: Certification Exam and Verifiable Serial Registry. Staff accounts lock registered names and positions for tamper-proof certificates issued with unique IKG-JN serial codes.',
+      'Chapter 5: 50-Question All-SOP Review Quiz and Exam Readiness. Staff complete a comprehensive 50-question review spanning all standard operating procedures, policies, and checklists to earn Ready for Certification Exam from Head Office status.',
     highlights: [
-      'Single canonical certificate per staff member with unique serial code',
-      'Tamper-proof name, branch & position locked from staff sign-in profile',
-      'Instant lookup & verification inside the Master Admin Hub',
+      '50 unique questions spanning all 12 SOPs, 21 Policies, Guides & Checklists',
+      '1–50 navigator grid, draft auto-save & per-SOP study explanations',
+      'Completing all 50 questions unlocks Ready for Head Office Exam status',
     ],
     metrics: [
-      { label: 'Serial Format', value: 'IKG-JN-YYYY-XXXX' },
-      { label: 'Identity Lock', value: 'Master Controlled' },
-      { label: 'Verification', value: 'Cloud Registry' },
+      { label: 'Question Pool', value: '50 All-SOP Qs' },
+      { label: 'Coverage', value: 'All SOPs & Policies' },
+      { label: 'Completion', value: 'Head Office Ready' },
     ],
     targetTab: 'audit',
-    ctaLabel: 'Open Certification Quiz',
+    ctaLabel: 'Start 50-Q Review Quiz',
   },
   {
     id: 'scene-master-hub',
     chapterNumber: '06',
     title: 'Master Admin Governance & Document Hub',
-    subtitle: 'Centralized Staff Approvals, Custom SOP Publishing & Certificate Verification',
+    subtitle: 'Centralized Staff Approvals, Custom SOP Publishing & Exam Readiness Roster',
     category: 'Enterprise Governance',
     durationSec: 6,
     accentHex: '#f59e0b',
     secondaryHex: '#ef4444',
     badgeText: 'MASTER ADMIN HUB',
     narrationText:
-      'Chapter 6: Master Admin Governance and Document Hub. Approve staff accounts in real time, publish custom SOPs and checklists, and verify official staff training certificates.',
+      'Chapter 6: Master Admin Governance and Document Hub. Approve staff accounts in real time, publish custom SOPs and checklists, and monitor branch readiness for the Certification Exam from Head Office.',
     highlights: [
-      'Real-time staff account approval queue & credential management',
+      'Real-time staff account approval queue & email registration invites',
       'AI-powered custom SOP, Policy, Guide & Checklist publisher',
-      'Instant certificate serial verification & compliance tracking',
+      'Live Head Office Certification Exam readiness roster & score tracking',
     ],
     metrics: [
       { label: 'Master Account', value: 'IKQA-MASTER' },
       { label: 'Approvals', value: 'Instant Cloud Sync' },
-      { label: 'Custom Docs', value: 'Live Publishing' },
+      { label: 'Readiness', value: 'Head Office Exam' },
     ],
     targetTab: 'master',
     ctaLabel: 'Open Master Hub',
@@ -868,8 +868,8 @@ export const TopFeaturesVideoModal: React.FC<TopFeaturesVideoModalProps> = ({
                   if (idx === 1) return <Zap className="w-4 h-4 text-amber-400" />;
                   if (idx === 2) return <Gamepad2 className="w-4 h-4 text-emerald-400" />;
                   if (idx === 3) return <Headphones className="w-4 h-4 text-blue-400" />;
-                  if (idx === 4) return <Award className="w-4 h-4 text-yellow-400" />;
-                  return <Cpu className="w-4 h-4 text-cyan-400" />;
+                  if (idx === 4) return <ClipboardCheck className="w-4 h-4 text-yellow-400" />;
+                  return <Crown className="w-4 h-4 text-amber-400" />;
                 };
 
                 return (

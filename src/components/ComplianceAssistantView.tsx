@@ -379,10 +379,10 @@ Ask me any question about the Receptionist Task Checklist (greeting scripts, ₱
             <button
               key={pIdx}
               onClick={() => onOpenDoc(matched.id)}
-              className="inline-flex items-center gap-1 mx-1 px-1.5 py-0.5 rounded-md bg-red-950/80 hover:bg-red-900 text-red-200 hover:text-white border border-red-800/80 text-[10px] font-mono font-bold transition-all shadow-sm active:scale-95 align-baseline"
+              className="inline-flex items-center gap-1 mx-1 px-1.5 py-0.5 rounded-md bg-red-50 dark:bg-red-950/80 hover:bg-red-100 dark:hover:bg-red-900 text-red-700 dark:text-red-200 hover:text-red-900 dark:hover:text-white border border-red-200 dark:border-red-800/80 text-[10px] font-mono font-bold transition-all shadow-sm active:scale-95 align-baseline"
               title={`Open ${matched.title}`}
             >
-              <FileText className="w-2.5 h-2.5 text-amber-400" />
+              <FileText className="w-2.5 h-2.5 text-amber-600 dark:text-amber-400" />
               <span>{part}</span>
               <ArrowRight className="w-2.5 h-2.5 opacity-60" />
             </button>
@@ -392,7 +392,7 @@ Ask me any question about the Receptionist Task Checklist (greeting scripts, ₱
         return (
           <span
             key={pIdx}
-            className="inline-block mx-0.5 px-1 py-0.2 rounded bg-slate-900 text-amber-300 font-mono font-bold text-[10px] border border-slate-800"
+            className="inline-block mx-0.5 px-1 py-0.2 rounded bg-slate-100 dark:bg-slate-900 text-amber-700 dark:text-amber-300 font-mono font-bold text-[10px] border border-slate-200 dark:border-slate-800"
           >
             {part}
           </span>
@@ -406,7 +406,7 @@ Ask me any question about the Receptionist Task Checklist (greeting scripts, ₱
           {boldParts.map((bp, bpIdx) => {
             if (bp.startsWith('**') && bp.endsWith('**')) {
               return (
-                <strong key={bpIdx} className="text-white font-bold">
+                <strong key={bpIdx} className="text-slate-900 dark:text-white font-bold">
                   {bp.slice(2, -2)}
                 </strong>
               );
@@ -430,8 +430,8 @@ Ask me any question about the Receptionist Task Checklist (greeting scripts, ₱
       if (trimmed.startsWith('### ')) {
         const titleText = trimmed.replace(/^###\s+/, '').replace(/\*\*/g, '');
         return (
-          <h4 key={lIdx} className="text-xs sm:text-sm font-black text-red-300 mt-2.5 mb-1.5 flex items-center gap-1.5">
-            <span className="w-1.5 h-3.5 bg-red-500 rounded-full inline-block" />
+          <h4 key={lIdx} className="text-xs sm:text-sm font-black text-red-700 dark:text-red-300 mt-2.5 mb-1.5 flex items-center gap-1.5">
+            <span className="w-1.5 h-3.5 bg-red-600 dark:bg-red-500 rounded-full inline-block" />
             <span>{titleText}</span>
           </h4>
         );
@@ -440,22 +440,22 @@ Ask me any question about the Receptionist Task Checklist (greeting scripts, ₱
       if (trimmed.startsWith('#### ')) {
         const subTitleText = trimmed.replace(/^####\s+/, '').replace(/\*\*/g, '');
         return (
-          <h5 key={lIdx} className="text-[11px] sm:text-xs font-bold text-amber-300 mt-2 mb-1 flex items-center gap-1">
-            <span className="w-1 h-2.5 bg-amber-500 rounded-sm inline-block" />
+          <h5 key={lIdx} className="text-[11px] sm:text-xs font-bold text-amber-700 dark:text-amber-300 mt-2 mb-1 flex items-center gap-1">
+            <span className="w-1 h-2.5 bg-amber-600 dark:bg-amber-500 rounded-sm inline-block" />
             <span>{subTitleText}</span>
           </h5>
         );
       }
 
       if (trimmed === '---') {
-        return <hr key={lIdx} className="my-2 border-slate-800" />;
+        return <hr key={lIdx} className="my-2 border-slate-200 dark:border-slate-800" />;
       }
 
       if (trimmed.startsWith('* ') || trimmed.startsWith('- ')) {
         const itemText = trimmed.replace(/^[\*\-]\s+/, '');
         return (
-          <div key={lIdx} className="flex items-start gap-1.5 my-0.5 pl-1 text-slate-200">
-            <span className="text-red-400 font-bold mt-0.5">•</span>
+          <div key={lIdx} className="flex items-start gap-1.5 my-0.5 pl-1 text-slate-700 dark:text-slate-200">
+            <span className="text-red-600 dark:text-red-400 font-bold mt-0.5">•</span>
             <span className="leading-relaxed">
               {renderTextWithDocCitations(itemText)}
             </span>
@@ -469,8 +469,8 @@ Ask me any question about the Receptionist Task Checklist (greeting scripts, ₱
           const num = match[1];
           const rest = match[2];
           return (
-            <div key={lIdx} className="flex items-start gap-1.5 my-0.5 pl-1 text-slate-200">
-              <span className="text-amber-400 font-mono font-bold text-[10px] px-1 py-0.2 rounded bg-slate-900 border border-slate-800">
+            <div key={lIdx} className="flex items-start gap-1.5 my-0.5 pl-1 text-slate-700 dark:text-slate-200">
+              <span className="text-amber-700 dark:text-amber-400 font-mono font-bold text-[10px] px-1 py-0.2 rounded bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
                 {num}
               </span>
               <span className="leading-relaxed">
@@ -482,7 +482,7 @@ Ask me any question about the Receptionist Task Checklist (greeting scripts, ₱
       }
 
       return (
-        <p key={lIdx} className="text-xs text-slate-200 leading-relaxed my-0.5">
+        <p key={lIdx} className="text-xs text-slate-700 dark:text-slate-200 leading-relaxed my-0.5">
           {renderTextWithDocCitations(trimmed)}
         </p>
       );
@@ -497,35 +497,35 @@ Ask me any question about the Receptionist Task Checklist (greeting scripts, ₱
   return (
     <div className="space-y-3 pb-12 animate-fadeIn flex flex-col h-[calc(100vh-140px)] min-h-[550px]">
       {/* Top Banner with Model & Speed Mode Selector */}
-      <div className="bg-gradient-to-r from-red-950 via-slate-900 to-amber-950 border border-red-800/40 rounded-2xl p-3 sm:p-4 shadow-lg flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 flex-shrink-0">
+      <div className="bg-gradient-to-r from-red-50 via-white to-amber-50 dark:from-red-950 dark:via-slate-900 dark:to-amber-950 border border-red-200 dark:border-red-800/40 rounded-2xl p-3 sm:p-4 shadow-sm dark:shadow-lg flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 flex-shrink-0">
         <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-2xl bg-gradient-to-br from-red-600 to-amber-600 flex items-center justify-center shadow-lg shadow-red-950/60 ring-1 ring-red-400/40 flex-shrink-0">
+          <div className="w-9 h-9 rounded-2xl bg-gradient-to-br from-red-600 to-amber-600 flex items-center justify-center shadow-md ring-1 ring-red-400/40 flex-shrink-0">
             <Zap className="w-5 h-5 text-white fill-white" />
           </div>
           <div>
             <div className="flex items-center gap-1.5">
-              <h2 className="text-sm font-black text-white tracking-tight">
-                L&D Virtual Support
+              <h2 className="text-sm font-black text-slate-900 dark:text-white tracking-tight">
+                L&amp;D Virtual Support
               </h2>
-              <span className="px-1.5 py-0.2 rounded text-[10px] font-bold bg-emerald-950 text-emerald-300 border border-emerald-800/60">
+              <span className="px-1.5 py-0.2 rounded text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60">
                 {documents.length} Docs Grounded
               </span>
             </div>
-            <p className="text-[11px] text-slate-300">
-              Covers Station Checklists, RA 10611, Policies, SOPs & Master-Uploaded Documents
+            <p className="text-[11px] text-slate-600 dark:text-slate-300">
+              Covers Station Checklists, RA 10611, Policies, SOPs &amp; Master-Uploaded Documents
             </p>
           </div>
         </div>
 
         {/* Speed / Model Selection Buttons & Clear Chat */}
-        <div className="flex items-center gap-1 bg-slate-950/80 p-1 rounded-xl border border-slate-800 self-end sm:self-auto text-xs">
+        <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-950/80 p-1 rounded-xl border border-slate-200 dark:border-slate-800 self-end sm:self-auto text-xs">
           <button
             onClick={() => setSpeedMode('fast')}
             title="gemini-3.1-flash-lite: Lightning fast responses for busy kitchen operations"
             className={`px-2.5 py-1 rounded-lg font-bold flex items-center gap-1 transition-all ${
               speedMode === 'fast'
                 ? 'bg-amber-500 text-slate-950 shadow-sm'
-                : 'text-slate-400 hover:text-slate-200'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
             }`}
           >
             <Zap className="w-3.5 h-3.5 fill-current" />
@@ -538,7 +538,7 @@ Ask me any question about the Receptionist Task Checklist (greeting scripts, ₱
             className={`px-2.5 py-1 rounded-lg font-bold flex items-center gap-1 transition-all ${
               speedMode === 'standard'
                 ? 'bg-red-600 text-white shadow-sm'
-                : 'text-slate-400 hover:text-slate-200'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
             }`}
           >
             <Sparkles className="w-3.5 h-3.5" />
@@ -547,7 +547,7 @@ Ask me any question about the Receptionist Task Checklist (greeting scripts, ₱
 
           <button
             onClick={handleClearChat}
-            className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 ml-1"
+            className="p-1.5 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white rounded-lg hover:bg-slate-200 dark:hover:bg-slate-800 ml-1"
             title="Clear conversation history"
           >
             <RotateCcw className="w-3.5 h-3.5" />
@@ -556,9 +556,9 @@ Ask me any question about the Receptionist Task Checklist (greeting scripts, ₱
       </div>
 
       {/* Scope Selector: Target specific document or all docs */}
-      <div className="flex items-center gap-2 px-3 py-2 bg-slate-900/80 border border-slate-800 rounded-xl text-xs flex-shrink-0">
-        <div className="flex items-center gap-1.5 text-slate-400 flex-shrink-0">
-          <Layers className="w-3.5 h-3.5 text-amber-400" />
+      <div className="flex items-center gap-2 px-3 py-2 bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-xl text-xs flex-shrink-0 shadow-xs">
+        <div className="flex items-center gap-1.5 text-slate-600 dark:text-slate-400 flex-shrink-0">
+          <Layers className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
           <span className="font-semibold text-[11px]">Context Scope:</span>
         </div>
 
@@ -566,7 +566,7 @@ Ask me any question about the Receptionist Task Checklist (greeting scripts, ₱
           <select
             value={selectedDocId}
             onChange={(e) => setSelectedDocId(e.target.value)}
-            className="w-full bg-slate-950 text-slate-200 text-xs rounded-lg px-2.5 py-1 border border-slate-700/80 focus:outline-none focus:border-red-500 pr-7 appearance-none cursor-pointer font-medium"
+            className="w-full bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-200 text-xs rounded-lg px-2.5 py-1 border border-slate-300 dark:border-slate-700/80 focus:outline-none focus:border-red-500 pr-7 appearance-none cursor-pointer font-medium"
           >
             <option value="all">🌐 All {documents.length} Documents in File (Includes Master Uploads)</option>
             {customUploadedDocs.length > 0 && (
@@ -609,22 +609,22 @@ Ask me any question about the Receptionist Task Checklist (greeting scripts, ₱
               </optgroup>
             )}
           </select>
-          <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <ChevronDown className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
         </div>
 
         {activeDoc && onOpenDoc && (
           <button
             onClick={() => onOpenDoc(activeDoc.id)}
-            className="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white text-[11px] font-semibold flex items-center gap-1 whitespace-nowrap border border-slate-700 transition-colors flex-shrink-0"
+            className="px-2 py-1 rounded bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white text-[11px] font-semibold flex items-center gap-1 whitespace-nowrap border border-slate-300 dark:border-slate-700 transition-colors flex-shrink-0"
           >
-            <FileText className="w-3 h-3 text-red-400" />
+            <FileText className="w-3 h-3 text-red-600 dark:text-red-400" />
             <span>Open Doc</span>
           </button>
         )}
       </div>
 
       {/* Chat Messages Scrollable Thread */}
-      <div className="flex-1 bg-slate-900/90 border border-slate-800 rounded-3xl p-3 sm:p-4 overflow-y-auto space-y-3 shadow-inner">
+      <div className="flex-1 bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-3xl p-3 sm:p-4 overflow-y-auto space-y-3 shadow-inner">
         {messages.map((m) => {
           const isUser = m.role === 'user';
           const isAudioPlaying = playingMessageId === m.id;
@@ -636,16 +636,16 @@ Ask me any question about the Receptionist Task Checklist (greeting scripts, ₱
               className={`flex items-start gap-2 ${isUser ? 'justify-end' : 'justify-start'}`}
             >
               {!isUser && (
-                <div className="w-7 h-7 rounded-xl bg-gradient-to-br from-red-600/30 to-amber-600/30 border border-red-500/40 flex items-center justify-center flex-shrink-0 mt-0.5 shadow-sm">
-                  <Flame className="w-3.5 h-3.5 text-red-400 fill-red-400" />
+                <div className="w-7 h-7 rounded-xl bg-red-50 dark:bg-gradient-to-br dark:from-red-600/30 dark:to-amber-600/30 border border-red-200 dark:border-red-500/40 flex items-center justify-center flex-shrink-0 mt-0.5 shadow-sm">
+                  <Flame className="w-3.5 h-3.5 text-red-600 dark:text-red-400 fill-red-500 dark:fill-red-400" />
                 </div>
               )}
 
               <div
-                className={`max-w-[92%] sm:max-w-[85%] rounded-2xl p-3 leading-relaxed text-xs shadow-md ${
+                className={`max-w-[92%] sm:max-w-[85%] rounded-2xl p-3 leading-relaxed text-xs shadow-sm ${
                   isUser
                     ? 'bg-red-600 text-white font-medium rounded-tr-sm'
-                    : 'bg-slate-950 border border-slate-800 rounded-tl-sm text-slate-200'
+                    : 'bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-tl-sm text-slate-800 dark:text-slate-200'
                 }`}
               >
                 {/* Message body */}
@@ -655,26 +655,26 @@ Ask me any question about the Receptionist Task Checklist (greeting scripts, ₱
                   <div>
                     {renderFormattedContent(m.text)}
                     {m.isStreaming && (
-                      <span className="inline-block w-2 h-3.5 bg-red-400 animate-pulse ml-1 rounded-sm align-middle" />
+                      <span className="inline-block w-2 h-3.5 bg-red-500 dark:bg-red-400 animate-pulse ml-1 rounded-sm align-middle" />
                     )}
                   </div>
                 )}
 
                 {/* Footer bar on assistant messages */}
                 {!isUser && m.text.length > 0 && !m.isStreaming && (
-                  <div className="mt-2.5 pt-1.5 border-t border-slate-800/80 flex items-center justify-between text-[10px] text-slate-400">
+                  <div className="mt-2.5 pt-1.5 border-t border-slate-200 dark:border-slate-800/80 flex items-center justify-between text-[10px] text-slate-500 dark:text-slate-400">
                     <button
                       onClick={() => handlePlayAudio(m)}
                       disabled={isAudioLoading}
                       className={`flex items-center gap-1 px-2 py-0.5 rounded-lg transition-all font-semibold active:scale-95 ${
                         isAudioPlaying
                           ? 'bg-amber-500 text-slate-950 font-bold'
-                          : 'bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800'
+                          : 'bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-800'
                       }`}
                     >
                       {isAudioLoading ? (
                         <>
-                          <RotateCcw className="w-3 h-3 animate-spin text-amber-400" />
+                          <RotateCcw className="w-3 h-3 animate-spin text-amber-600 dark:text-amber-400" />
                           <span>Generating voice...</span>
                         </>
                       ) : isAudioPlaying ? (
@@ -684,14 +684,14 @@ Ask me any question about the Receptionist Task Checklist (greeting scripts, ₱
                         </>
                       ) : (
                         <>
-                          <Volume2 className="w-3 h-3 text-amber-400" />
+                          <Volume2 className="w-3 h-3 text-amber-600 dark:text-amber-400" />
                           <span>Listen (TTS)</span>
                         </>
                       )}
                     </button>
 
                     <div className="flex items-center gap-1.5 text-[9px] text-slate-500 font-mono">
-                      <ShieldCheck className="w-3 h-3 text-emerald-500 inline" />
+                      <ShieldCheck className="w-3 h-3 text-emerald-600 dark:text-emerald-500 inline" />
                       <span>{m.modelUsed || 'gemini-3.1-flash-lite'}</span>
                     </div>
                   </div>
@@ -699,7 +699,7 @@ Ask me any question about the Receptionist Task Checklist (greeting scripts, ₱
               </div>
 
               {isUser && (
-                <div className="w-7 h-7 rounded-xl bg-slate-800 border border-slate-700 flex items-center justify-center flex-shrink-0 mt-0.5 text-slate-300">
+                <div className="w-7 h-7 rounded-xl bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 flex items-center justify-center flex-shrink-0 mt-0.5 text-slate-700 dark:text-slate-300">
                   <User className="w-3.5 h-3.5" />
                 </div>
               )}
@@ -708,9 +708,9 @@ Ask me any question about the Receptionist Task Checklist (greeting scripts, ₱
         })}
 
         {loading && messages[messages.length - 1]?.role !== 'assistant' && (
-          <div className="flex items-center gap-2 p-2.5 rounded-2xl bg-slate-950 border border-slate-800 max-w-[240px]">
-            <Zap className="w-4 h-4 text-amber-400 animate-bounce" />
-            <span className="text-xs text-slate-300 font-medium">
+          <div className="flex items-center gap-2 p-2.5 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 max-w-[240px]">
+            <Zap className="w-4 h-4 text-amber-600 dark:text-amber-400 animate-bounce" />
+            <span className="text-xs text-slate-700 dark:text-slate-300 font-medium">
               Generating instant answer...
             </span>
           </div>
@@ -719,13 +719,13 @@ Ask me any question about the Receptionist Task Checklist (greeting scripts, ₱
         <div ref={messagesEndRef} />
       </div>
 
-      {/* Quick Suggestion Chips covering all 33 documents */}
+      {/* Quick Suggestion Chips covering all documents */}
       <div className="flex-shrink-0 flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
         {quickPrompts.map((qp, i) => (
           <button
             key={i}
             onClick={() => handleSend(qp.query)}
-            className="px-2.5 py-1 rounded-full bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white text-[11px] whitespace-nowrap transition-colors border border-slate-800 flex-shrink-0 shadow-sm"
+            className="px-2.5 py-1 rounded-full bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white text-[11px] whitespace-nowrap transition-colors border border-slate-200 dark:border-slate-800 flex-shrink-0 shadow-sm"
           >
             {qp.label}
           </button>
@@ -733,7 +733,7 @@ Ask me any question about the Receptionist Task Checklist (greeting scripts, ₱
       </div>
 
       {/* Input bar */}
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-2 flex items-center gap-2 flex-shrink-0 shadow-xl">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-2 flex items-center gap-2 flex-shrink-0 shadow-md dark:shadow-xl">
         <input
           type="text"
           value={input}
@@ -742,9 +742,9 @@ Ask me any question about the Receptionist Task Checklist (greeting scripts, ₱
           placeholder={
             activeDoc
               ? `Ask about ${activeDoc.code}: ${activeDoc.title}...`
-              : 'Ask any question across all 33 documents in file...'
+              : `Ask any question across all ${documents.length || 35} documents in file...`
           }
-          className="flex-1 bg-transparent px-3 py-1.5 text-xs sm:text-sm text-white placeholder:text-slate-500 focus:outline-none"
+          className="flex-1 bg-transparent px-3 py-1.5 text-xs sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none"
         />
         <button
           onClick={() => handleSend()}

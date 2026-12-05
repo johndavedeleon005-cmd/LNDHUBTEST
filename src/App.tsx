@@ -26,6 +26,7 @@ import { FullDataComplianceGame } from './components/FullDataComplianceGame';
 import { AuthGateModal } from './components/AuthGateModal';
 import { MasterAdminHubView } from './components/MasterAdminHubView';
 import { ItAdminHubView } from './components/ItAdminHubView';
+import { DashboardView } from './components/DashboardView';
 import {
   getSavedSessionUser,
   signOutPortalUser,
@@ -65,6 +66,8 @@ import {
   LogOut,
   Cpu,
   Megaphone,
+  Sun,
+  Moon,
 } from 'lucide-react';
 
 export default function App() {
@@ -73,9 +76,8 @@ export default function App() {
   const [isAuthModalOpen, setIsAuthModalOpen] = useState<boolean>(false);
   const [pendingApprovalsCount, setPendingApprovalsCount] = useState<number>(0);
   const [pendingAccountsList, setPendingAccountsList] = useState<PortalUser[]>([]);
-  const [initialCertVerifyCode, setInitialCertVerifyCode] = useState<string | null>(null);
   const [initialMasterSection, setInitialMasterSection] = useState<
-    'certificates' | 'approvals' | 'uploader' | 'credentials' | null
+    'readiness' | 'approvals' | 'uploader' | 'credentials' | null
   >(null);
   const [itConfig, setItConfig] = useState<ItPortalConfig>(() => getLocalItPortalConfig());
   const [initialItSection, setInitialItSection] = useState<
@@ -110,8 +112,30 @@ export default function App() {
   // Selected document for full view
   const [selectedDoc, setSelectedDoc] = useState<FoodSafetyDoc | null>(null);
 
-  // Bottom navigation tab
-  const [activeTab, setActiveTab] = useState<TabType>('library');
+  // Bottom navigation tab (opens on Dashboard first)
+  const [activeTab, setActiveTab] = useState<TabType>('dashboard');
+
+  // Light / Dark theme mode (persisted in localStorage)
+  const [themeMode, setThemeMode] = useState<'light' | 'dark'>(() => {
+    try {
+      return localStorage.getItem('ikqa_theme_mode') === 'light' ? 'light' : 'dark';
+    } catch {
+      return 'dark';
+    }
+  });
+
+  useEffect(() => {
+    try {
+      document.documentElement.classList.toggle('dark', themeMode === 'dark');
+      localStorage.setItem('ikqa_theme_mode', themeMode);
+    } catch {
+      // Ignore storage errors
+    }
+  }, [themeMode]);
+
+  const handleToggleTheme = useCallback(() => {
+    setThemeMode((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  }, []);
   const [activeGameMode, setActiveGameMode] = useState<'fullgame' | 'hazard' | 'receptionist'>('fullgame');
   const [isFullGameViewport, setIsFullGameViewport] = useState<boolean>(true);
   const [focusedGameDoc, setFocusedGameDoc] = useState<FoodSafetyDoc | null>(null);
@@ -199,6 +223,7 @@ export default function App() {
   const [isConfidentialityOpen, setIsConfidentialityOpen] = useState(false);
   const [pendingAction, setPendingAction] = useState<'viewDoc' | 'viewPdf'>('viewDoc');
   const [storeLockDoc, setStoreLockDoc] = useState<FoodSafetyDoc | null>(null);
+  const [processingPendingUid, setProcessingPendingUid] = useState<string | null>(null);
 
   // Load custom uploaded documents from Firestore / Express on mount
   const loadPortalCustomDocs = useCallback(async () => {
@@ -294,7 +319,9 @@ export default function App() {
           normalizedSelf.position !== currentUser.position ||
           normalizedSelf.branch !== currentUser.branch ||
           normalizedSelf.status !== currentUser.status ||
-          normalizedSelf.role !== currentUser.role
+          normalizedSelf.role !== currentUser.role ||
+          normalizedSelf.examReadinessStatus !== currentUser.examReadinessStatus ||
+          normalizedSelf.reviewQuizScore !== currentUser.reviewQuizScore
         ) {
           setCurrentUser((prev) =>
             prev
@@ -305,6 +332,11 @@ export default function App() {
                   branch: normalizedSelf.branch,
                   status: normalizedSelf.status,
                   role: normalizedSelf.role,
+                  examReadinessStatus: normalizedSelf.examReadinessStatus,
+                  reviewQuizScore: normalizedSelf.reviewQuizScore,
+                  reviewQuizTotal: normalizedSelf.reviewQuizTotal,
+                  reviewQuizPercentage: normalizedSelf.reviewQuizPercentage,
+                  reviewQuizCompletedAt: normalizedSelf.reviewQuizCompletedAt,
                 }
               : prev
           );
@@ -335,7 +367,9 @@ export default function App() {
             updated.role !== currentUser.role ||
             updated.displayName !== currentUser.displayName ||
             updated.position !== currentUser.position ||
-            updated.branch !== currentUser.branch)
+            updated.branch !== currentUser.branch ||
+            updated.examReadinessStatus !== currentUser.examReadinessStatus ||
+            updated.reviewQuizScore !== currentUser.reviewQuizScore)
         ) {
           setCurrentUser(normalizePortalUser(updated));
         }
@@ -398,7 +432,7 @@ export default function App() {
   const handleSignOut = async () => {
     await signOutPortalUser();
     setCurrentUser(null);
-    setActiveTab('library');
+    setActiveTab('dashboard');
     setSelectedDoc(null);
   };
 
@@ -532,17 +566,21 @@ export default function App() {
         onAuthenticated={handleAuthenticated}
         onSignOut={handleSignOut}
         itConfig={itConfig}
+        themeMode={themeMode}
+        onToggleTheme={handleToggleTheme}
       />
     );
   }
 
+  const firstName = (staffName || currentUser?.displayName || 'Team Member').trim().split(/\s+/)[0];
+
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex justify-center selection:bg-red-500 selection:text-white">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex justify-center selection:bg-red-500 selection:text-white transition-colors duration-200">
       {/* App Container - Responsive or simulated Android frame */}
       <div
         className={`w-full transition-all duration-300 flex flex-col min-h-screen ${
           isPhoneFrame
-            ? 'max-w-md my-4 rounded-[40px] border-[10px] border-slate-800 shadow-[0_25px_60px_-15px_rgba(0,0,0,0.9)] overflow-hidden ring-1 ring-slate-700/60'
+            ? 'max-w-md my-4 rounded-[40px] border-[10px] border-slate-300 dark:border-slate-800 shadow-[0_25px_60px_-15px_rgba(15,23,42,0.28)] dark:shadow-[0_25px_60px_-15px_rgba(0,0,0,0.9)] overflow-hidden ring-1 ring-slate-200 dark:ring-slate-700/60 bg-slate-50 dark:bg-slate-950'
             : 'max-w-4xl'
         }`}
       >
@@ -589,6 +627,8 @@ export default function App() {
           onOpenAuthModal={() => setIsAuthModalOpen(true)}
           onSignOut={handleSignOut}
           pendingApprovalsCount={pendingApprovalsCount}
+          themeMode={themeMode}
+          onToggleTheme={handleToggleTheme}
         />
 
         {/* Content Body */}
@@ -611,24 +651,57 @@ export default function App() {
             />
           ) : (
             <div className="p-4 space-y-4">
-              {/* SIGNED-IN ACCOUNT & LOCKED CERTIFICATE IDENTITY BAR (WITH LOG IN / SWITCH ACCOUNT & LOG OUT) */}
+              {/* SIGNED-IN ACCOUNT & HEAD OFFICE EXAM READINESS STATUS BAR */}
               {currentUser && (
-                <div className="bg-slate-900/95 border border-slate-800 rounded-2xl px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shadow-sm">
+                <div className="bg-white dark:bg-slate-900/95 border border-slate-200 dark:border-slate-800 rounded-2xl px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shadow-sm">
                   <div className="flex items-center gap-2.5 min-w-0 flex-wrap">
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-950/90 text-emerald-300 border border-emerald-700/60 text-[10px] font-mono font-bold">
-                      <Lock className="w-3 h-3 text-emerald-400" />
-                      <span>Certificate Identity Locked</span>
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-red-50 dark:bg-red-950/80 text-red-700 dark:text-red-200 border border-red-200 dark:border-red-800/60 text-[11px] font-bold">
+                      <span>Hi, {firstName}!</span>
                     </span>
-                    <div className="text-xs text-slate-200 truncate">
-                      <span className="font-bold text-white">{staffName}</span>
-                      <span className="text-slate-500 mx-1.5">·</span>
-                      <span className="text-amber-300 font-semibold">{staffPosition}</span>
-                      <span className="text-slate-500 mx-1.5 hidden md:inline">·</span>
-                      <span className="text-slate-400 hidden md:inline">{staffBranch}</span>
+                    {currentUser.examReadinessStatus === 'ready_for_head_office_exam' ? (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/90 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-700/60 text-[10px] font-mono font-bold">
+                        <CheckCircle2 className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                        <span>Ready for Certification Exam from Head Office</span>
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('audit')}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/80 dark:hover:bg-amber-900/80 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-700/60 text-[10px] font-mono font-bold cursor-pointer transition-colors"
+                      >
+                        <ClipboardCheck className="w-3 h-3 text-amber-600 dark:text-amber-400" />
+                        <span>50-Q Review Quiz: Pending</span>
+                      </button>
+                    )}
+                    <div className="text-xs text-slate-600 dark:text-slate-200 truncate">
+                      <span className="font-bold text-slate-900 dark:text-white">{staffName}</span>
+                      <span className="text-slate-400 dark:text-slate-500 mx-1.5">·</span>
+                      <span className="text-amber-700 dark:text-amber-300 font-semibold">{staffPosition}</span>
+                      <span className="text-slate-400 dark:text-slate-500 mx-1.5 hidden md:inline">·</span>
+                      <span className="text-slate-500 dark:text-slate-400 hidden md:inline">{staffBranch}</span>
                     </div>
                   </div>
 
                   <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                    <button
+                      type="button"
+                      onClick={handleToggleTheme}
+                      className="px-2.5 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 dark:border-slate-700 text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-colors"
+                      title={themeMode === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+                    >
+                      {themeMode === 'dark' ? (
+                        <>
+                          <Sun className="w-3 h-3 text-amber-400" />
+                          <span>Light</span>
+                        </>
+                      ) : (
+                        <>
+                          <Moon className="w-3 h-3 text-slate-700" />
+                          <span>Dark</span>
+                        </>
+                      )}
+                    </button>
+
                     {isMasterAccount ? (
                       <>
                         <button
@@ -642,9 +715,9 @@ export default function App() {
                         <button
                           type="button"
                           onClick={() => setActiveTab('it')}
-                          className="px-2.5 py-1 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 border border-cyan-500/40 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                          className="px-2.5 py-1 rounded-xl bg-cyan-50 hover:bg-cyan-100 text-cyan-800 border border-cyan-200 dark:bg-cyan-500/20 dark:hover:bg-cyan-500/30 dark:text-cyan-300 dark:border-cyan-500/40 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
                         >
-                          <Cpu className="w-3 h-3 text-cyan-400" />
+                          <Cpu className="w-3 h-3 text-cyan-600 dark:text-cyan-400" />
                           <span>IT Hub</span>
                         </button>
                         <button
@@ -653,9 +726,9 @@ export default function App() {
                             setInitialMasterSection('approvals');
                             setActiveTab('master');
                           }}
-                          className="px-2.5 py-1 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                          className="px-2.5 py-1 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 dark:bg-amber-500/20 dark:hover:bg-amber-500/30 dark:text-amber-300 dark:border-amber-500/40 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
                         >
-                          <UserCheck className="w-3 h-3 text-amber-400" />
+                          <UserCheck className="w-3 h-3 text-amber-600 dark:text-amber-400" />
                           <span>Edit Staff Names/Positions in Hub</span>
                         </button>
                       </>
@@ -669,7 +742,7 @@ export default function App() {
                         <span>Open IT Hub Console</span>
                       </button>
                     ) : (
-                      <span className="text-[10px] text-slate-400 font-mono hidden lg:inline">
+                      <span className="text-[10px] text-slate-500 dark:text-slate-400 font-mono hidden lg:inline">
                         Only Master Account can modify Name &amp; Position
                       </span>
                     )}
@@ -677,16 +750,16 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => setIsAuthModalOpen(true)}
-                      className="px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                      className="px-2.5 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 dark:border-slate-700 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
                     >
-                      <UserCheck className="w-3 h-3 text-emerald-400" />
-                      <span>Log In / Switch Account</span>
+                      <UserCheck className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                      <span>Switch Account</span>
                     </button>
 
                     <button
                       type="button"
                       onClick={handleSignOut}
-                      className="px-2.5 py-1 rounded-xl bg-red-950/80 hover:bg-red-900 text-red-200 border border-red-800/60 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                      className="px-2.5 py-1 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 dark:bg-red-950/80 dark:hover:bg-red-900 dark:text-red-200 dark:border-red-800/60 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
                     >
                       <LogOut className="w-3 h-3" />
                       <span>Log Out</span>
@@ -697,8 +770,8 @@ export default function App() {
 
               {/* IT HUB SYSTEM NOTICE / MAINTENANCE BANNER */}
               {itConfig.maintenanceBanner && (
-                <div className="bg-amber-950/80 border border-amber-500/60 rounded-2xl px-4 py-2.5 flex items-center gap-2.5 text-xs text-amber-200 shadow-sm">
-                  <Megaphone className="w-4 h-4 text-amber-400 shrink-0" />
+                <div className="bg-amber-50 dark:bg-amber-950/80 border border-amber-300 dark:border-amber-500/60 rounded-2xl px-4 py-2.5 flex items-center gap-2.5 text-xs text-amber-900 dark:text-amber-200 shadow-sm">
+                  <Megaphone className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
                   <span className="font-semibold">{itConfig.maintenanceBanner}</span>
                 </div>
               )}
@@ -707,18 +780,18 @@ export default function App() {
               {isMasterAccount &&
                 pendingAccountsList.length > 0 &&
                 activeTab !== 'master' && (
-                  <div className="bg-gradient-to-r from-amber-950/90 via-slate-900 to-amber-950/80 border-2 border-amber-500/70 rounded-3xl p-4 shadow-xl space-y-3">
+                  <div className="bg-gradient-to-r from-amber-50 via-white to-amber-50 dark:from-amber-950/90 dark:via-slate-900 dark:to-amber-950/80 border-2 border-amber-400 dark:border-amber-500/70 rounded-3xl p-4 shadow-lg dark:shadow-xl space-y-3">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                       <div className="flex items-center gap-2.5">
-                        <div className="w-9 h-9 rounded-xl bg-amber-500/20 border border-amber-400 flex items-center justify-center shrink-0">
-                          <UserCheck className="w-5 h-5 text-amber-400" />
+                        <div className="w-9 h-9 rounded-xl bg-amber-100 dark:bg-amber-500/20 border border-amber-300 dark:border-amber-400 flex items-center justify-center shrink-0">
+                          <UserCheck className="w-5 h-5 text-amber-700 dark:text-amber-400" />
                         </div>
                         <div>
-                          <span className="text-[10px] font-mono font-black uppercase tracking-wider text-amber-300 block">
+                          <span className="text-[10px] font-mono font-black uppercase tracking-wider text-amber-700 dark:text-amber-300 block">
                             LIVE APPROVAL QUEUE · {pendingAccountsList.length} REQUEST
                             {pendingAccountsList.length > 1 ? 'S' : ''} AWAITING MASTER APPROVAL
                           </span>
-                          <h3 className="text-sm font-black text-white">
+                          <h3 className="text-sm font-black text-slate-900 dark:text-white">
                             Incoming Staff Account Creation Request{pendingAccountsList.length > 1 ? 's' : ''}
                           </h3>
                         </div>
@@ -728,7 +801,7 @@ export default function App() {
                           setInitialMasterSection('approvals');
                           setActiveTab('master');
                         }}
-                        className="px-3 py-1.5 rounded-xl bg-slate-950 hover:bg-slate-800 border border-amber-500/40 text-amber-300 font-bold text-xs cursor-pointer self-start sm:self-center"
+                        className="px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 dark:bg-slate-950 dark:hover:bg-slate-800 border border-amber-300 dark:border-amber-500/40 text-amber-900 dark:text-amber-300 font-bold text-xs cursor-pointer self-start sm:self-center"
                       >
                         View All in Master Hub ({pendingAccountsList.length})
                       </button>
@@ -738,22 +811,22 @@ export default function App() {
                       {pendingAccountsList.slice(0, 3).map((reqAcc) => (
                         <div
                           key={reqAcc.uid}
-                          className="p-3 rounded-2xl bg-slate-950/90 border border-amber-500/40 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                          className="p-3 rounded-2xl bg-white dark:bg-slate-950/90 border border-amber-200 dark:border-amber-500/40 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
                         >
                           <div className="space-y-1 min-w-0">
                             <div className="flex items-center gap-2 flex-wrap">
-                              <span className="text-xs sm:text-sm font-bold text-white">
+                              <span className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
                                 {reqAcc.displayName}
                               </span>
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-950 text-emerald-300 border border-emerald-600/60 text-[10px] font-mono font-bold">
-                                <CheckCircle2 className="w-3 h-3 text-emerald-400" />
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-600/60 text-[10px] font-mono font-bold">
+                                <CheckCircle2 className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
                                 <span>
                                   Confidentiality Agreement: Accepted (&quot;{reqAcc.ndaSignature || 'I AGREE'}&quot;)
                                 </span>
                               </span>
                             </div>
-                            <div className="text-[11px] text-slate-400 flex items-center gap-1.5 flex-wrap">
-                              <span className="font-mono text-slate-200">{reqAcc.email}</span>
+                            <div className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1.5 flex-wrap">
+                              <span className="font-mono text-slate-800 dark:text-slate-200">{reqAcc.email}</span>
                               <span>·</span>
                               <span>{reqAcc.position}</span>
                               <span>·</span>
@@ -763,32 +836,66 @@ export default function App() {
 
                           <div className="flex items-center gap-2 shrink-0">
                             <button
+                              disabled={processingPendingUid === reqAcc.uid}
                               onClick={async () => {
-                                const updated = await updateAccountApprovalStatus(reqAcc, 'approved');
-                                const rem = updated.filter(
-                                  (a) => !isMasterAccountUser(a) && a.status === 'pending'
-                                );
-                                setPendingApprovalsCount(rem.length);
-                                setPendingAccountsList(rem);
+                                setProcessingPendingUid(reqAcc.uid);
+                                setPendingAccountsList((prev) => {
+                                  const next = prev.filter((a) => a.uid !== reqAcc.uid);
+                                  setPendingApprovalsCount(next.length);
+                                  return next;
+                                });
+                                try {
+                                  const updated = await updateAccountApprovalStatus(
+                                    reqAcc,
+                                    'approved'
+                                  );
+                                  const rem = updated.filter(
+                                    (a) => !isMasterAccountUser(a) && a.status === 'pending'
+                                  );
+                                  setPendingApprovalsCount(rem.length);
+                                  setPendingAccountsList(rem);
+                                } finally {
+                                  setProcessingPendingUid(null);
+                                }
                               }}
-                              className="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs flex items-center gap-1 cursor-pointer"
+                              className="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 font-black text-xs flex items-center gap-1 cursor-pointer"
                             >
                               <CheckCircle2 className="w-3.5 h-3.5" />
-                              <span>Approve Account</span>
+                              <span>
+                                {processingPendingUid === reqAcc.uid
+                                  ? 'Approving...'
+                                  : 'Approve Account'}
+                              </span>
                             </button>
                             <button
+                              disabled={processingPendingUid === reqAcc.uid}
                               onClick={async () => {
-                                const updated = await updateAccountApprovalStatus(reqAcc, 'rejected');
-                                const rem = updated.filter(
-                                  (a) => !isMasterAccountUser(a) && a.status === 'pending'
-                                );
-                                setPendingApprovalsCount(rem.length);
-                                setPendingAccountsList(rem);
+                                setProcessingPendingUid(reqAcc.uid);
+                                setPendingAccountsList((prev) => {
+                                  const next = prev.filter((a) => a.uid !== reqAcc.uid);
+                                  setPendingApprovalsCount(next.length);
+                                  return next;
+                                });
+                                try {
+                                  const updated = await updateAccountApprovalStatus(
+                                    reqAcc,
+                                    'rejected'
+                                  );
+                                  const rem = updated.filter(
+                                    (a) => !isMasterAccountUser(a) && a.status === 'pending'
+                                  );
+                                  setPendingApprovalsCount(rem.length);
+                                  setPendingAccountsList(rem);
+                                } finally {
+                                  setProcessingPendingUid(null);
+                                }
                               }}
-                              className="px-2.5 py-1.5 rounded-xl bg-red-950 hover:bg-red-900 text-red-200 border border-red-800/60 font-semibold text-xs flex items-center gap-1 cursor-pointer"
+                              className="px-2.5 py-1.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 dark:bg-red-950 dark:hover:bg-red-900 disabled:opacity-50 dark:text-red-200 dark:border-red-800/60 font-semibold text-xs flex items-center gap-1 cursor-pointer"
                             >
                               <UserX className="w-3.5 h-3.5" />
-                              <span>Decline</span>
+                              <span>
+                                {processingPendingUid === reqAcc.uid ? 'Updating...' : 'Decline'}
+                              </span>
                             </button>
                           </div>
                         </div>
@@ -797,11 +904,50 @@ export default function App() {
                   </div>
                 )}
 
+              {/* TAB 0: DASHBOARD (PERSONALIZED GREETING + METRICS + QUICK LAUNCH) */}
+              {activeTab === 'dashboard' && (
+                <DashboardView
+                  currentUser={currentUser}
+                  staffName={staffName}
+                  staffPosition={staffPosition}
+                  staffBranch={staffBranch}
+                  documents={documents}
+                  readDocIds={readDocIds}
+                  bookmarkedIds={bookmarkedIds}
+                  isMasterAccount={isMasterAccount}
+                  isItAccount={isItAccount}
+                  pendingApprovalsCount={pendingApprovalsCount}
+                  itConfig={itConfig}
+                  themeMode={themeMode}
+                  onToggleTheme={handleToggleTheme}
+                  onNavigateTab={(tab) => {
+                    setSelectedDoc(null);
+                    setActiveTab(tab);
+                  }}
+                  onLaunchGame={(mode) => {
+                    setFocusedGameDoc(null);
+                    setActiveGameMode(mode);
+                    if (mode === 'fullgame') setIsFullGameViewport(true);
+                    setActiveTab('game');
+                  }}
+                  onOpenDoc={(d) => handleInitiateViewDoc(d)}
+                  onQuickTTS={(d, e) => handleQuickTTS(d, e)}
+                  onOpenMasterApprovals={() => {
+                    setInitialMasterSection('approvals');
+                    setActiveTab('master');
+                  }}
+                  onOpenBookmarksInLibrary={() => {
+                    setShowOnlyBookmarks(true);
+                    setActiveTab('library');
+                  }}
+                />
+              )}
+
               {/* TAB 1: LIBRARY */}
               {activeTab === 'library' && (
                 <div className="space-y-4">
                   {/* Hero compliance banner */}
-                  <div className="bg-gradient-to-br from-red-950 via-slate-900 to-amber-950/60 border border-red-800/40 rounded-3xl p-4 sm:p-5 shadow-xl relative overflow-hidden">
+                  <div className="bg-gradient-to-br from-red-50 via-white to-amber-50 dark:from-red-950 dark:via-slate-900 dark:to-amber-950/60 border border-red-200 dark:border-red-800/40 rounded-3xl p-4 sm:p-5 shadow-md dark:shadow-xl relative overflow-hidden">
                     <div className="flex items-center justify-between gap-3">
                       <div className="flex items-start gap-3">
                         <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl overflow-hidden bg-black ring-1 ring-red-500/50 shadow-xl flex-shrink-0 mt-0.5">
@@ -813,21 +959,21 @@ export default function App() {
                         </div>
                         <div className="space-y-1">
                           <div className="flex items-center gap-2 flex-wrap">
-                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-red-900/60 text-red-200 border border-red-700/60 text-[10px] font-bold">
-                              <Flame className="w-3 h-3 text-amber-400 fill-amber-400" />
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-red-100 text-red-800 border border-red-200 dark:bg-red-900/60 dark:text-red-200 dark:border-red-700/60 text-[10px] font-bold">
+                              <Flame className="w-3 h-3 text-amber-500 dark:text-amber-400 fill-amber-500 dark:fill-amber-400" />
                               Imperial Kitchen Group Inc.
                             </span>
                             {isMasterAccount && (
-                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/50 text-[10px] font-black">
-                                <Crown className="w-3 h-3 text-amber-400" />
+                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 dark:bg-amber-500/20 dark:text-amber-300 dark:border-amber-400/50 text-[10px] font-black">
+                                <Crown className="w-3 h-3 text-amber-600 dark:text-amber-400" />
                                 MASTER ACCOUNT ACTIVE
                               </span>
                             )}
                           </div>
-                          <h1 className="text-lg sm:text-xl font-black text-white tracking-tight">
+                          <h1 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white tracking-tight">
                             Learning and Development Training Hub
                           </h1>
-                          <p className="text-xs text-slate-300 max-w-md leading-relaxed">
+                          <p className="text-xs text-slate-600 dark:text-slate-300 max-w-md leading-relaxed">
                             Official compliance standards for Jiangnan Hotpot restaurants, commissaries, and logistics.
                           </p>
                         </div>
@@ -850,9 +996,9 @@ export default function App() {
                         )}
                         <button
                           onClick={() => setIsWelcomeOpen(true)}
-                          className="flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 text-xs font-bold shadow-lg active:scale-95 transition-all cursor-pointer"
+                          className="flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 dark:bg-amber-500/10 dark:hover:bg-amber-500/20 dark:text-amber-300 dark:border-amber-500/30 text-xs font-bold shadow-sm active:scale-95 transition-all cursor-pointer"
                         >
-                          <ShieldCheck className="w-4 h-4 text-amber-400" />
+                          <ShieldCheck className="w-4 h-4 text-amber-600 dark:text-amber-400" />
                           <span>L&amp;D Team &amp; NDA</span>
                         </button>
                       </div>
@@ -860,24 +1006,24 @@ export default function App() {
 
                     {/* Master Account Quick Action Banner when signed in as Master */}
                     {isMasterAccount && (
-                      <div className="mt-3 pt-3 border-t border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-amber-950/30 p-3 rounded-2xl border border-amber-500/40">
+                      <div className="mt-3 pt-3 border-t border-amber-200 dark:border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-amber-50/80 dark:bg-amber-950/30 p-3 rounded-2xl border border-amber-200 dark:border-amber-500/40">
                         <div className="flex items-center gap-2.5">
-                          <div className="w-9 h-9 rounded-xl bg-amber-500/20 border border-amber-400/50 flex items-center justify-center shrink-0">
-                            <Crown className="w-5 h-5 text-amber-400" />
+                          <div className="w-9 h-9 rounded-xl bg-amber-100 dark:bg-amber-500/20 border border-amber-300 dark:border-amber-400/50 flex items-center justify-center shrink-0">
+                            <Crown className="w-5 h-5 text-amber-600 dark:text-amber-400" />
                           </div>
                           <div>
                             <div className="flex items-center gap-2 flex-wrap">
-                              <span className="text-xs font-black text-white">
+                              <span className="text-xs font-black text-slate-900 dark:text-white">
                                 Master Account Control Center ({currentUser.email})
                               </span>
                               {customUploadedCount > 0 && (
-                                <span className="px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-500/40 text-[10px] font-bold">
+                                <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950 dark:text-emerald-300 dark:border-emerald-500/40 text-[10px] font-bold">
                                   {customUploadedCount} Custom Uploaded Doc{customUploadedCount > 1 ? 's' : ''} Integrated
                                 </span>
                               )}
                             </div>
-                            <p className="text-[11px] text-amber-200/90">
-                              Upload SOPs, Policies, Guides &amp; Station Checklists, verify training certificates, or approve staff sign-ups.
+                            <p className="text-[11px] text-amber-800 dark:text-amber-200/90">
+                              Upload SOPs, Policies, Guides &amp; Station Checklists, track Head Office exam readiness, or approve staff sign-ups.
                             </p>
                           </div>
                         </div>
@@ -892,22 +1038,22 @@ export default function App() {
                     )}
 
                     {/* Quick Metric Pills */}
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-4 pt-3 border-t border-slate-800/80">
-                      <div className="p-2 rounded-xl bg-slate-950/60 text-center border border-amber-500/40">
-                        <span className="text-[10px] uppercase font-bold text-amber-300 block">Station Checklists</span>
-                        <span className="text-sm font-black text-amber-400">{checklistsCount} Active</span>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-4 pt-3 border-t border-slate-200 dark:border-slate-800/80">
+                      <div className="p-2 rounded-xl bg-white/90 dark:bg-slate-950/60 text-center border border-amber-300 dark:border-amber-500/40">
+                        <span className="text-[10px] uppercase font-bold text-amber-700 dark:text-amber-300 block">Station Checklists</span>
+                        <span className="text-sm font-black text-amber-600 dark:text-amber-400 tabular-nums">{checklistsCount} Active</span>
                       </div>
-                      <div className="p-2 rounded-xl bg-slate-950/60 text-center border border-slate-800/60">
-                        <span className="text-[10px] uppercase font-bold text-slate-400 block">Policies</span>
-                        <span className="text-sm font-black text-white">{policiesCount} Active</span>
+                      <div className="p-2 rounded-xl bg-white/90 dark:bg-slate-950/60 text-center border border-slate-200 dark:border-slate-800/60">
+                        <span className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400 block">Policies</span>
+                        <span className="text-sm font-black text-slate-900 dark:text-white tabular-nums">{policiesCount} Active</span>
                       </div>
-                      <div className="p-2 rounded-xl bg-slate-950/60 text-center border border-slate-800/60">
-                        <span className="text-[10px] uppercase font-bold text-slate-400 block">SOPs &amp; Guides</span>
-                        <span className="text-sm font-black text-amber-400">{sopsCount + guidesCount} Stored</span>
+                      <div className="p-2 rounded-xl bg-white/90 dark:bg-slate-950/60 text-center border border-slate-200 dark:border-slate-800/60">
+                        <span className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400 block">SOPs &amp; Guides</span>
+                        <span className="text-sm font-black text-amber-600 dark:text-amber-400 tabular-nums">{sopsCount + guidesCount} Stored</span>
                       </div>
-                      <div className="p-2 rounded-xl bg-slate-950/60 text-center border border-slate-800/60">
-                        <span className="text-[10px] uppercase font-bold text-slate-400 block">Reviewed</span>
-                        <span className="text-sm font-black text-emerald-400">
+                      <div className="p-2 rounded-xl bg-white/90 dark:bg-slate-950/60 text-center border border-slate-200 dark:border-slate-800/60">
+                        <span className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400 block">Reviewed</span>
+                        <span className="text-sm font-black text-emerald-600 dark:text-emerald-400 tabular-nums">
                           {readDocIds.length} / {documents.length}
                         </span>
                       </div>
@@ -915,17 +1061,17 @@ export default function App() {
 
                     {/* Interactive Training Games Callout Bar (All-Data FSCO Shift Commander + Receptionist + 8-Bit Kitchen Safety) */}
                     {itConfig.featureFlags.enableTrainingGamesTab && (
-                      <div className="mt-3 pt-3 border-t border-slate-800/80 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                        <div className="flex items-center justify-between gap-2.5 bg-slate-950/95 p-3 rounded-2xl border border-emerald-500/60">
+                      <div className="mt-3 pt-3 border-t border-slate-200 dark:border-slate-800/80 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        <div className="flex items-center justify-between gap-2.5 bg-white dark:bg-slate-950/95 p-3 rounded-2xl border border-emerald-300 dark:border-emerald-500/60">
                           <div className="flex items-center gap-2.5 min-w-0">
-                            <div className="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-400/50 flex items-center justify-center shrink-0">
-                              <Gamepad2 className="w-5 h-5 text-emerald-400" />
+                            <div className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-500/20 border border-emerald-200 dark:border-emerald-400/50 flex items-center justify-center shrink-0">
+                              <Gamepad2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
                             </div>
                             <div className="min-w-0">
-                              <span className="font-mono text-[10px] font-black text-emerald-400 uppercase block truncate">
+                              <span className="font-mono text-[10px] font-black text-emerald-700 dark:text-emerald-400 uppercase block truncate">
                                 SPIN THE WHEEL · 15S POP-UP QUIZ
                               </span>
-                              <p className="text-xs font-bold text-white truncate">
+                              <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
                                 All-Data Wheel &amp; 15s Quiz ({documents.length} Docs)
                               </p>
                             </div>
@@ -945,16 +1091,16 @@ export default function App() {
                         </div>
 
                         {itConfig.featureFlags.enableReceptionistSimulator && (
-                          <div className="flex items-center justify-between gap-2.5 bg-slate-950/90 p-3 rounded-2xl border border-amber-500/50">
+                          <div className="flex items-center justify-between gap-2.5 bg-white dark:bg-slate-950/90 p-3 rounded-2xl border border-amber-300 dark:border-amber-500/50">
                             <div className="flex items-center gap-2.5 min-w-0">
-                              <div className="w-9 h-9 rounded-xl bg-amber-500/20 border border-amber-400/50 flex items-center justify-center shrink-0">
-                                <ClipboardCheck className="w-5 h-5 text-amber-400" />
+                              <div className="w-9 h-9 rounded-xl bg-amber-50 dark:bg-amber-500/20 border border-amber-200 dark:border-amber-400/50 flex items-center justify-center shrink-0">
+                                <ClipboardCheck className="w-5 h-5 text-amber-600 dark:text-amber-400" />
                               </div>
                               <div className="min-w-0">
-                                <span className="font-mono text-[10px] font-black text-amber-400 uppercase block truncate">
+                                <span className="font-mono text-[10px] font-black text-amber-700 dark:text-amber-400 uppercase block truncate">
                                   STATION CHECKLIST GAME
                                 </span>
-                                <p className="text-xs font-bold text-white truncate">
+                                <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
                                   Receptionist &amp; Custom Simulators
                                 </p>
                               </div>
@@ -974,16 +1120,16 @@ export default function App() {
                         )}
 
                         {itConfig.featureFlags.enableHazardArcadeGame && (
-                          <div className="flex items-center justify-between gap-2.5 bg-slate-950/80 p-3 rounded-2xl border border-red-500/40">
+                          <div className="flex items-center justify-between gap-2.5 bg-white dark:bg-slate-950/80 p-3 rounded-2xl border border-red-300 dark:border-red-500/40">
                             <div className="flex items-center gap-2.5 min-w-0">
-                              <div className="w-9 h-9 rounded-xl bg-red-500/20 border border-red-400/50 flex items-center justify-center shrink-0">
-                                <Gamepad2 className="w-5 h-5 text-red-400" />
+                              <div className="w-9 h-9 rounded-xl bg-red-50 dark:bg-red-500/20 border border-red-200 dark:border-red-400/50 flex items-center justify-center shrink-0">
+                                <Gamepad2 className="w-5 h-5 text-red-600 dark:text-red-400" />
                               </div>
                               <div className="min-w-0">
-                                <span className="font-mono text-[10px] font-black text-red-400 uppercase block truncate">
+                                <span className="font-mono text-[10px] font-black text-red-700 dark:text-red-400 uppercase block truncate">
                                   8-BIT KITCHEN SAFETY ARCADE
                                 </span>
-                                <p className="text-xs font-bold text-white truncate">
+                                <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
                                   Spot the Hazard: BOH Kitchen
                                 </p>
                               </div>
@@ -1006,7 +1152,7 @@ export default function App() {
 
                     {/* Custom App Features / Modules Deployed via IT Hub */}
                     {(itConfig.customFeatures || []).filter((f) => f.enabled).length > 0 && (
-                      <div className="mt-3 pt-3 border-t border-slate-800/80 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <div className="mt-3 pt-3 border-t border-slate-200 dark:border-slate-800/80 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                         {(itConfig.customFeatures || [])
                           .filter((f) => f.enabled)
                           .map((feat) => {
@@ -1023,18 +1169,18 @@ export default function App() {
                             return (
                               <div
                                 key={feat.id}
-                                className="flex items-center justify-between gap-2.5 bg-slate-950/90 p-3 rounded-2xl border border-cyan-500/40"
+                                className="flex items-center justify-between gap-2.5 bg-white dark:bg-slate-950/90 p-3 rounded-2xl border border-cyan-300 dark:border-cyan-500/40"
                               >
                                 <div className="min-w-0 space-y-0.5">
                                   <div className="flex items-center gap-1.5">
-                                    <span className="px-1.5 py-0.2 rounded bg-cyan-950 text-cyan-300 border border-cyan-700/60 text-[9px] font-black uppercase">
+                                    <span className="px-1.5 py-0.2 rounded bg-cyan-50 text-cyan-800 border border-cyan-200 dark:bg-cyan-950 dark:text-cyan-300 dark:border-cyan-700/60 text-[9px] font-black uppercase">
                                       {feat.badge}
                                     </span>
-                                    <span className="text-xs font-extrabold text-white truncate">
+                                    <span className="text-xs font-extrabold text-slate-900 dark:text-white truncate">
                                       {feat.title}
                                     </span>
                                   </div>
-                                  <p className="text-[11px] text-slate-400 line-clamp-2">
+                                  <p className="text-[11px] text-slate-600 dark:text-slate-400 line-clamp-2">
                                     {feat.description}
                                   </p>
                                 </div>
@@ -1042,7 +1188,7 @@ export default function App() {
                                   <button
                                     type="button"
                                     onClick={() => setActiveTab(mapTargetTab(feat.targetTab))}
-                                    className="px-2.5 py-1.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/50 text-cyan-200 text-[10px] font-extrabold shrink-0 cursor-pointer"
+                                    className="px-2.5 py-1.5 rounded-xl bg-cyan-50 hover:bg-cyan-100 border border-cyan-300 text-cyan-800 dark:bg-cyan-500/20 dark:hover:bg-cyan-500/30 dark:border-cyan-500/50 dark:text-cyan-200 text-[10px] font-extrabold shrink-0 cursor-pointer"
                                   >
                                     {feat.actionLabel}
                                   </button>
@@ -1061,7 +1207,7 @@ export default function App() {
                       className={`px-3 py-1.5 rounded-xl font-bold whitespace-nowrap transition-all ${
                         selectedType === 'all'
                           ? 'bg-red-600 text-white shadow-md'
-                          : 'bg-slate-900 text-slate-400 hover:text-slate-200 border border-slate-800'
+                          : 'bg-white text-slate-700 hover:bg-slate-100 border border-slate-200 dark:bg-slate-900 dark:text-slate-400 dark:hover:text-slate-200 dark:border-slate-800'
                       }`}
                     >
                       All Documents ({documents.length})
@@ -1072,7 +1218,7 @@ export default function App() {
                       className={`px-3 py-1.5 rounded-xl font-bold whitespace-nowrap transition-all flex items-center gap-1.5 ${
                         selectedType === 'checklist'
                           ? 'bg-amber-500 text-slate-950 shadow-md'
-                          : 'bg-amber-950/50 text-amber-300 hover:bg-amber-900/60 border border-amber-500/40'
+                          : 'bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:hover:bg-amber-900/60 dark:border-amber-500/40'
                       }`}
                     >
                       <ClipboardCheck className="w-3.5 h-3.5" />
@@ -1084,7 +1230,7 @@ export default function App() {
                       className={`px-3 py-1.5 rounded-xl font-bold whitespace-nowrap transition-all ${
                         selectedType === 'policy'
                           ? 'bg-red-600 text-white shadow-md'
-                          : 'bg-slate-900 text-slate-400 hover:text-slate-200 border border-slate-800'
+                          : 'bg-white text-slate-700 hover:bg-slate-100 border border-slate-200 dark:bg-slate-900 dark:text-slate-400 dark:hover:text-slate-200 dark:border-slate-800'
                       }`}
                     >
                       Policies ({policiesCount})
@@ -1095,7 +1241,7 @@ export default function App() {
                       className={`px-3 py-1.5 rounded-xl font-bold whitespace-nowrap transition-all ${
                         selectedType === 'sop'
                           ? 'bg-red-600 text-white shadow-md'
-                          : 'bg-slate-900 text-slate-400 hover:text-slate-200 border border-slate-800'
+                          : 'bg-white text-slate-700 hover:bg-slate-100 border border-slate-200 dark:bg-slate-900 dark:text-slate-400 dark:hover:text-slate-200 dark:border-slate-800'
                       }`}
                     >
                       SOPs ({sopsCount})
@@ -1106,7 +1252,7 @@ export default function App() {
                       className={`px-3 py-1.5 rounded-xl font-bold whitespace-nowrap transition-all ${
                         selectedType === 'guide'
                           ? 'bg-red-600 text-white shadow-md'
-                          : 'bg-slate-900 text-slate-400 hover:text-slate-200 border border-slate-800'
+                          : 'bg-white text-slate-700 hover:bg-slate-100 border border-slate-200 dark:bg-slate-900 dark:text-slate-400 dark:hover:text-slate-200 dark:border-slate-800'
                       }`}
                     >
                       Guides ({guidesCount})
@@ -1131,8 +1277,8 @@ export default function App() {
                         onClick={() => setSelectedCategory(cat as DepartmentCategory)}
                         className={`px-2.5 py-1 rounded-lg whitespace-nowrap text-[11px] font-medium transition-all ${
                           selectedCategory === cat
-                            ? 'bg-slate-200 text-slate-950 font-bold'
-                            : 'bg-slate-900 text-slate-400 hover:text-slate-200 border border-slate-800/80'
+                            ? 'bg-slate-900 text-white dark:bg-slate-200 dark:text-slate-950 font-bold'
+                            : 'bg-white text-slate-600 hover:text-slate-900 border border-slate-200 dark:bg-slate-900 dark:text-slate-400 dark:hover:text-slate-200 dark:border-slate-800/80'
                         }`}
                       >
                         {cat}
@@ -1142,18 +1288,18 @@ export default function App() {
 
                   {/* Active Filters Bar */}
                   {(showOnlyBookmarks || showOnlyUnread) && (
-                    <div className="flex items-center gap-2 p-2 rounded-xl bg-slate-900/60 border border-slate-800 text-xs">
-                      <span className="text-slate-400">Active Filters:</span>
+                    <div className="flex items-center gap-2 p-2 rounded-xl bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 text-xs">
+                      <span className="text-slate-600 dark:text-slate-400">Active Filters:</span>
                       {showOnlyBookmarks && (
-                        <span className="flex items-center gap-1 px-2 py-0.5 rounded bg-amber-950 text-amber-300 border border-amber-800/40">
-                          <Bookmark className="w-3 h-3 fill-amber-300" /> Bookmarked Only
+                        <span className="flex items-center gap-1 px-2 py-0.5 rounded bg-amber-50 dark:bg-amber-950 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/40">
+                          <Bookmark className="w-3 h-3 fill-amber-500 dark:fill-amber-300" /> Bookmarked Only
                           <button onClick={() => setShowOnlyBookmarks(false)}>
                             <X className="w-3 h-3 ml-1" />
                           </button>
                         </span>
                       )}
                       {showOnlyUnread && (
-                        <span className="flex items-center gap-1 px-2 py-0.5 rounded bg-red-950 text-red-300 border border-red-800/40">
+                        <span className="flex items-center gap-1 px-2 py-0.5 rounded bg-red-50 dark:bg-red-950 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-800/40">
                           Unreviewed Only
                           <button onClick={() => setShowOnlyUnread(false)}>
                             <X className="w-3 h-3 ml-1" />
@@ -1165,12 +1311,12 @@ export default function App() {
 
                   {/* Document Grid / List */}
                   <div className="space-y-3">
-                    <div className="flex items-center justify-between text-xs text-slate-400 px-1">
+                    <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400 px-1">
                       <span>Showing {filteredDocuments.length} compliance documents</span>
                       <button
                         onClick={() => setShowOnlyUnread((p) => !p)}
                         className={`text-[11px] hover:underline font-semibold ${
-                          showOnlyUnread ? 'text-red-400' : 'text-slate-400'
+                          showOnlyUnread ? 'text-red-600 dark:text-red-400' : 'text-slate-600 dark:text-slate-400'
                         }`}
                       >
                         {showOnlyUnread ? 'Show All Docs' : 'Filter Unread'}
@@ -1203,12 +1349,12 @@ export default function App() {
                             .slice(0, 4);
                           if (relatedInCat.length === 0) return null;
                           return (
-                            <div className="bg-slate-900/70 border border-slate-800 rounded-2xl p-4 space-y-2.5">
+                            <div className="bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-2.5">
                               <div className="flex items-center justify-between">
-                                <span className="text-xs font-bold text-slate-200">
+                                <span className="text-xs font-bold text-slate-900 dark:text-slate-200">
                                   Related Documents in Same Category
                                 </span>
-                                <span className="text-[10px] text-slate-400">
+                                <span className="text-[10px] text-slate-500 dark:text-slate-400">
                                   Based on your search results
                                 </span>
                               </div>
@@ -1217,22 +1363,22 @@ export default function App() {
                                   <button
                                     key={rel.id}
                                     onClick={() => handleInitiateViewDoc(rel)}
-                                    className="text-left p-2.5 rounded-xl bg-slate-950/80 hover:bg-slate-800/80 border border-slate-800 hover:border-red-500/40 transition-all flex items-center justify-between gap-2"
+                                    className="text-left p-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 dark:bg-slate-950/80 dark:hover:bg-slate-800/80 border border-slate-200 dark:border-slate-800 hover:border-red-400 dark:hover:border-red-500/40 transition-all flex items-center justify-between gap-2"
                                   >
                                     <div className="min-w-0">
                                       <div className="flex items-center gap-1.5">
-                                        <span className="text-[10px] font-mono font-bold text-red-300 bg-red-950/60 px-1.5 py-0.5 rounded border border-red-800/50">
+                                        <span className="text-[10px] font-mono font-bold text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/60 px-1.5 py-0.5 rounded border border-red-200 dark:border-red-800/50">
                                           {rel.code}
                                         </span>
-                                        <span className="text-[10px] text-slate-400 truncate">
+                                        <span className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
                                           {rel.category}
                                         </span>
                                       </div>
-                                      <p className="text-xs font-bold text-slate-200 truncate mt-1">
+                                      <p className="text-xs font-bold text-slate-900 dark:text-slate-200 truncate mt-1">
                                         {rel.title}
                                       </p>
                                     </div>
-                                    <FileText className="w-4 h-4 text-slate-500 flex-shrink-0" />
+                                    <FileText className="w-4 h-4 text-slate-400 dark:text-slate-500 flex-shrink-0" />
                                   </button>
                                 ))}
                               </div>
@@ -1241,10 +1387,10 @@ export default function App() {
                         })()}
                       </div>
                     ) : (
-                      <div className="text-center py-12 bg-slate-900/40 border border-dashed border-slate-800 rounded-3xl p-6 space-y-3">
-                        <BookOpen className="w-10 h-10 text-slate-600 mx-auto" />
-                        <h4 className="text-sm font-bold text-white">No documents matched your search</h4>
-                        <p className="text-xs text-slate-400 max-w-sm mx-auto">
+                      <div className="text-center py-12 bg-white dark:bg-slate-900/40 border border-dashed border-slate-300 dark:border-slate-800 rounded-3xl p-6 space-y-3">
+                        <BookOpen className="w-10 h-10 text-slate-400 dark:text-slate-600 mx-auto" />
+                        <h4 className="text-sm font-bold text-slate-900 dark:text-white">No documents matched your search</h4>
+                        <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
                           Try adjusting your search terms or clearing category filters.
                         </p>
                         <button
@@ -1255,7 +1401,7 @@ export default function App() {
                             setShowOnlyBookmarks(false);
                             setShowOnlyUnread(false);
                           }}
-                          className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs text-slate-200 font-semibold"
+                          className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs dark:text-slate-200 font-semibold"
                         >
                           Reset Filters
                         </button>
@@ -1272,7 +1418,7 @@ export default function App() {
               {activeTab === 'game' && (
                 <div className="space-y-4">
                   {/* Game Hub Switcher Bar */}
-                  <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                  <div className="bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-2xl p-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shadow-sm">
                     <button
                       onClick={() => {
                         setActiveGameMode('fullgame');
@@ -1281,7 +1427,7 @@ export default function App() {
                       className={`flex-1 py-2.5 px-3.5 rounded-xl text-xs font-black flex items-center justify-center gap-2 transition-all cursor-pointer ${
                         activeGameMode === 'fullgame'
                           ? 'bg-gradient-to-r from-emerald-500 to-amber-400 text-slate-950 shadow-lg shadow-emerald-500/20'
-                          : 'bg-slate-950/60 text-slate-300 hover:text-white border border-slate-800'
+                          : 'bg-slate-100 text-slate-700 hover:text-slate-900 border border-slate-200 dark:bg-slate-950/60 dark:text-slate-300 dark:hover:text-white dark:border-slate-800'
                       }`}
                     >
                       <Gamepad2 className="w-4 h-4" />
@@ -1294,7 +1440,7 @@ export default function App() {
                       className={`flex-1 py-2.5 px-3.5 rounded-xl text-xs font-black flex items-center justify-center gap-2 transition-all cursor-pointer ${
                         activeGameMode === 'receptionist'
                           ? 'bg-gradient-to-r from-amber-500 to-amber-400 text-slate-950 shadow-lg shadow-amber-500/20'
-                          : 'bg-slate-950/60 text-slate-300 hover:text-white border border-slate-800'
+                          : 'bg-slate-100 text-slate-700 hover:text-slate-900 border border-slate-200 dark:bg-slate-950/60 dark:text-slate-300 dark:hover:text-white dark:border-slate-800'
                       }`}
                     >
                       <ClipboardCheck className="w-4 h-4" />
@@ -1307,7 +1453,7 @@ export default function App() {
                       className={`flex-1 py-2.5 px-3.5 rounded-xl text-xs font-black flex items-center justify-center gap-2 transition-all cursor-pointer ${
                         activeGameMode === 'hazard'
                           ? 'bg-gradient-to-r from-red-600 to-amber-600 text-white shadow-lg shadow-red-600/20'
-                          : 'bg-slate-950/60 text-slate-300 hover:text-white border border-slate-800'
+                          : 'bg-slate-100 text-slate-700 hover:text-slate-900 border border-slate-200 dark:bg-slate-950/60 dark:text-slate-300 dark:hover:text-white dark:border-slate-800'
                       }`}
                     >
                       <Gamepad2 className="w-4 h-4" />
@@ -1362,7 +1508,7 @@ export default function App() {
                 />
               )}
 
-              {/* TAB 4: AUDIT & QUIZ */}
+              {/* TAB 4: 50-QUESTION ALL-SOP REVIEW QUIZ */}
               {activeTab === 'audit' && (
                 <StaffQuizAudit
                   documents={documents}
@@ -1371,15 +1517,12 @@ export default function App() {
                   staffEmail={currentUser?.email}
                   staffPosition={staffPosition}
                   staffBranch={staffBranch}
+                  currentUser={currentUser}
                   onOpenDoc={(d) => handleInitiateViewDoc(d)}
                   onOpenWelcomeModal={() => setIsWelcomeOpen(true)}
                   isMasterAccount={isMasterAccount}
-                  onOpenMasterHub={(serialCode) => {
-                    if (serialCode) {
-                      setInitialCertVerifyCode(serialCode);
-                    }
-                    setActiveTab('master');
-                  }}
+                  onOpenMasterHub={() => setActiveTab('master')}
+                  onReviewQuizCompleted={(updated) => setCurrentUser(updated)}
                 />
               )}
 
@@ -1402,8 +1545,6 @@ export default function App() {
                   documents={documents}
                   onAddOrUpdateCustomDoc={handleDocumentUploaded}
                   onDeleteCustomDoc={handleDocumentDeleted}
-                  initialCertVerifyCode={initialCertVerifyCode}
-                  onClearInitialCertVerifyCode={() => setInitialCertVerifyCode(null)}
                   initialSection={initialMasterSection}
                   onClearInitialSection={() => setInitialMasterSection(null)}
                   itConfig={itConfig}
@@ -1536,6 +1677,8 @@ export default function App() {
             onSignOut={handleSignOut}
             onClose={() => setIsAuthModalOpen(false)}
             itConfig={itConfig}
+            themeMode={themeMode}
+            onToggleTheme={handleToggleTheme}
           />
         )}
       </div>

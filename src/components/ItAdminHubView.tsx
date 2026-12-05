@@ -21,7 +21,7 @@ import {
   Layers,
   Sparkles,
   Users,
-  Award,
+  ClipboardCheck,
   KeyRound,
   Copy,
   HardDrive,
@@ -49,7 +49,6 @@ import {
   updateStaffProfileByMaster,
   registerStaffAccount,
   runItAccountRepairAndSync,
-  runItCertificateRegistryRepair,
 } from '../services/authAndUploadService';
 
 interface ItAdminHubViewProps {
@@ -103,8 +102,8 @@ const FEATURE_FLAG_DEFINITIONS: Array<{
   },
   {
     key: 'enableTrainingQuizTab',
-    label: 'Training Audit & Competency Certificate Tab',
-    description: 'Shows the Training Audit quiz tab and official single-certificate generator.',
+    label: '50-Question All-SOP Review Quiz Tab',
+    description: 'Shows the 50-question All-SOP Review Quiz tab required to reach Ready for Certification Exam from Head Office status.',
     category: 'Navigation Tabs',
   },
   {
@@ -481,20 +480,7 @@ export const ItAdminHubView: React.FC<ItAdminHubViewProps> = ({
       const res = await runItAccountRepairAndSync();
       setAccounts(res.accounts);
       showNotice(
-        `Repaired & synchronized ${res.repairedCount} account(s) across LocalStorage, Express Server, and Firestore.`,
-        'success'
-      );
-    } finally {
-      setLoadingDiag(false);
-    }
-  };
-
-  const handleRunCertRepair = async () => {
-    setLoadingDiag(true);
-    try {
-      const res = await runItCertificateRegistryRepair();
-      showNotice(
-        `Re-indexed & verified ${res.indexedCount} official training certificate serial code(s).`,
+        `Repaired & synchronized ${res.repairedCount} account(s) and exam readiness record(s) across LocalStorage, Express Server, and Firestore.`,
         'success'
       );
     } finally {
@@ -929,7 +915,7 @@ export const ItAdminHubView: React.FC<ItAdminHubViewProps> = ({
                     <option value="quick-ref">Quick Guide (Temps & Matrix)</option>
                     <option value="games">Interactive Simulators</option>
                     <option value="audio">Listen (Audio Reader)</option>
-                    <option value="quiz">Training Audit & Certificate</option>
+                    <option value="quiz">50-Question All-SOP Review Quiz</option>
                     <option value="ai">L&D Virtual Support</option>
                   </select>
                 </div>
@@ -1520,23 +1506,23 @@ export const ItAdminHubView: React.FC<ItAdminHubViewProps> = ({
               <div className="p-4 rounded-xl bg-emerald-50/60 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 flex flex-col justify-between gap-3">
                 <div>
                   <div className="text-xs font-black text-emerald-950 dark:text-emerald-200 flex items-center gap-1.5">
-                    <Award className="w-4 h-4 text-emerald-600" />
-                    Re-Index Certificate Verification Serials
+                    <ClipboardCheck className="w-4 h-4 text-emerald-600" />
+                    Sync 50-Q Review Quiz &amp; Head Office Exam Readiness
                   </div>
                   <p className="text-[11px] text-emerald-800/80 dark:text-emerald-300/80 mt-1">
-                    Deduplicates staff certificates and repairs deterministic{' '}
-                    <code className="font-mono font-bold">IKG-LD-2026-...</code> serial codes so all
-                    certificates verify cleanly in Master Hub.
+                    Re-syncs all staff 50-question review quiz scores and{' '}
+                    <code className="font-mono font-bold">Ready for Certification Exam from Head Office</code>{' '}
+                    statuses so Master Hub exam rosters stay up to date.
                   </p>
                 </div>
                 <button
                   type="button"
-                  onClick={handleRunCertRepair}
+                  onClick={handleRunAccountRepair}
                   disabled={loadingDiag}
-                  className="self-start flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold"
+                  className="self-start flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold whitespace-nowrap shrink-0"
                 >
                   <ShieldCheck className="w-3.5 h-3.5" />
-                  Re-Index Certificate Registry
+                  Sync Exam Readiness Roster
                 </button>
               </div>
             </div>

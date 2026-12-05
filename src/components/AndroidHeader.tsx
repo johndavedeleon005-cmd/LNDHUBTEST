@@ -15,7 +15,7 @@ import {
   Crown,
   LogOut,
   UserCheck,
-  Award,
+  ClipboardCheck,
   Upload,
   KeyRound,
   Cpu,
@@ -23,6 +23,8 @@ import {
   Building2,
   Briefcase,
   Wrench,
+  Sun,
+  Moon,
 } from 'lucide-react';
 import { FoodSafetyDoc, PortalUser, ItPortalConfig } from '../types/foodSafety';
 import { isMasterAccountUser, isItAccountUser } from '../services/authAndUploadService';
@@ -41,7 +43,7 @@ interface AndroidHeaderProps {
   currentUser?: PortalUser | null;
   onOpenMasterHub?: () => void;
   onOpenMasterHubSection?: (
-    section: 'certificates' | 'approvals' | 'uploader' | 'credentials'
+    section: 'readiness' | 'approvals' | 'uploader' | 'credentials'
   ) => void;
   onOpenItHub?: () => void;
   onOpenItHubSection?: (
@@ -52,6 +54,8 @@ interface AndroidHeaderProps {
   onOpenAuthModal?: () => void;
   onSignOut?: () => void;
   pendingApprovalsCount?: number;
+  themeMode?: 'light' | 'dark';
+  onToggleTheme?: () => void;
 }
 
 export const AndroidHeader: React.FC<AndroidHeaderProps> = ({
@@ -75,6 +79,8 @@ export const AndroidHeader: React.FC<AndroidHeaderProps> = ({
   onOpenAuthModal,
   onSignOut,
   pendingApprovalsCount = 0,
+  themeMode = 'dark',
+  onToggleTheme,
 }) => {
   const isMaster = isMasterAccountUser(currentUser);
   const isIt = isItAccountUser(currentUser);
@@ -201,19 +207,19 @@ export const AndroidHeader: React.FC<AndroidHeaderProps> = ({
   return (
     <header
       ref={dropdownRef}
-      className="sticky top-0 z-40 bg-slate-900/95 backdrop-blur-md border-b border-slate-800 text-slate-100 shadow-sm select-none"
+      className="sticky top-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100 shadow-sm select-none transition-colors"
     >
       {/* Android Native Status Bar */}
-      <div className="flex items-center justify-between px-4 py-1 text-xs text-slate-400 font-mono tracking-tight border-b border-slate-800/40">
-        <span className="font-semibold text-slate-300">{time || '09:41'}</span>
+      <div className="flex items-center justify-between px-4 py-1 text-xs text-slate-500 dark:text-slate-400 font-mono tracking-tight border-b border-slate-200/70 dark:border-slate-800/40">
+        <span className="font-semibold text-slate-700 dark:text-slate-300">{time || '09:41'}</span>
         <div className="flex items-center gap-1.5 text-[11px]">
-          <span className="px-1 py-0.2 rounded bg-emerald-950 text-emerald-400 border border-emerald-800/40 font-sans text-[10px] font-semibold">
+          <span className="px-1 py-0.2 rounded bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-800/40 font-sans text-[10px] font-semibold">
             L&D 5G
           </span>
-          <Wifi className="w-3.5 h-3.5 text-slate-400" />
+          <Wifi className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
           <div className="flex items-center gap-0.5">
             <span className="text-[10px]">98%</span>
-            <Battery className="w-4 h-4 text-emerald-400 fill-emerald-400/20" />
+            <Battery className="w-4 h-4 text-emerald-600 dark:text-emerald-400 fill-emerald-500/20 dark:fill-emerald-400/20" />
           </div>
         </div>
       </div>
@@ -228,7 +234,7 @@ export const AndroidHeader: React.FC<AndroidHeaderProps> = ({
           }`}
           title="Click to view Learning and Development Training Hub & Team Info"
         >
-          <div className="w-9 h-9 rounded-xl overflow-hidden bg-black flex items-center justify-center shadow-lg shadow-red-950/60 ring-1 ring-red-500/50 flex-shrink-0">
+          <div className="w-9 h-9 rounded-xl overflow-hidden bg-black flex items-center justify-center shadow-lg shadow-red-950/30 dark:shadow-red-950/60 ring-1 ring-red-500/50 flex-shrink-0">
             <img
               src="./assets/aistudio/JN_HOTPOT_LOGO_d76d212e.webp"
               alt="Jiangnan Hotpot Logo"
@@ -237,18 +243,18 @@ export const AndroidHeader: React.FC<AndroidHeaderProps> = ({
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
-              <span className="text-sm font-extrabold tracking-tight text-white truncate">
+              <span className="text-sm font-extrabold tracking-tight text-slate-900 dark:text-white truncate">
                 JIANGNAN HOTPOT
               </span>
-              <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-900/80 text-amber-200 border border-amber-600/50">
+              <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 dark:bg-amber-900/80 text-amber-800 dark:text-amber-200 border border-amber-300 dark:border-amber-600/50">
                 L&D
               </span>
-              <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-950/80 text-amber-300 border border-amber-700/50 flex items-center gap-1">
-                <Lock className="w-2.5 h-2.5 text-amber-400" />
+              <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-50 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700/50 flex items-center gap-1">
+                <Lock className="w-2.5 h-2.5 text-amber-600 dark:text-amber-400" />
                 <span>Confidential</span>
               </span>
             </div>
-            <p className="text-[11px] text-slate-400 truncate">
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
               L&D Training Hub • Internal Only
             </p>
           </div>
@@ -260,15 +266,35 @@ export const AndroidHeader: React.FC<AndroidHeaderProps> = ({
           {showQuickSearch && (
             <button
               onClick={() => setIsQuickSearchOpen((prev) => !prev)}
-              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-full border text-xs font-semibold transition-all active:scale-95 ${
+              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-full border text-xs font-semibold transition-all active:scale-95 cursor-pointer ${
                 isQuickSearchOpen
                   ? 'bg-red-600 text-white border-red-500 shadow-md'
-                  : 'bg-slate-800/90 hover:bg-slate-800 text-slate-300 border-slate-700 hover:border-slate-600'
+                  : 'bg-slate-100 dark:bg-slate-800/90 hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'
               }`}
               title="Quick-access search for related documents (Ctrl+K)"
             >
-              <Search className="w-3.5 h-3.5 text-amber-400" />
+              <Search className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
               <span className="hidden sm:inline">Quick Search</span>
+            </button>
+          )}
+
+          {/* Light / Dark Mode Switch */}
+          {onToggleTheme && (
+            <button
+              type="button"
+              onClick={onToggleTheme}
+              title={themeMode === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+              aria-label={themeMode === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            >
+              {themeMode === 'dark' ? (
+                <Sun className="w-3.5 h-3.5 text-amber-400" />
+              ) : (
+                <Moon className="w-3.5 h-3.5 text-slate-700" />
+              )}
+              <span className="hidden md:inline">
+                {themeMode === 'dark' ? 'Light' : 'Dark'}
+              </span>
             </button>
           )}
 
@@ -277,9 +303,9 @@ export const AndroidHeader: React.FC<AndroidHeaderProps> = ({
             <button
               onClick={onOpenWelcomeModal}
               title="Welcome to Learning and Development Training Hub & Team Info"
-              className="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/30 hover:border-amber-400/60 text-amber-300 text-xs font-semibold active:scale-95 transition-all cursor-pointer"
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-amber-50 dark:bg-amber-500/10 border border-amber-300 dark:border-amber-500/30 hover:border-amber-400 text-amber-800 dark:text-amber-300 text-xs font-semibold active:scale-95 transition-all cursor-pointer"
             >
-              <GraduationCap className="w-3.5 h-3.5 text-amber-400" />
+              <GraduationCap className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
               <span className="hidden sm:inline">L&D Hub</span>
             </button>
           )}
@@ -289,9 +315,9 @@ export const AndroidHeader: React.FC<AndroidHeaderProps> = ({
             <button
               onClick={onOpenAssistant}
               title="L&D Virtual Support"
-              className="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-gradient-to-r from-red-600/20 to-amber-600/20 border border-red-500/30 hover:border-red-400 text-red-300 text-xs font-semibold active:scale-95 transition-all whitespace-nowrap shrink-0"
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-gradient-to-r from-red-50 to-amber-50 dark:from-red-600/20 dark:to-amber-600/20 border border-red-200 dark:border-red-500/30 hover:border-red-400 text-red-700 dark:text-red-300 text-xs font-semibold active:scale-95 transition-all whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <Sparkles className="w-3.5 h-3.5 text-amber-400 animate-pulse" />
+              <Sparkles className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 animate-pulse" />
               <span className="hidden sm:inline">L&D Virtual Support</span>
             </button>
           )}
@@ -300,7 +326,7 @@ export const AndroidHeader: React.FC<AndroidHeaderProps> = ({
           {showBookmarks && (
             <button
               onClick={onBookmarksClick}
-              className="p-2 rounded-full hover:bg-slate-800 text-slate-300 relative active:scale-90 transition-all"
+              className="p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 relative active:scale-90 transition-all cursor-pointer"
               title="Bookmarked documents"
             >
               <Bookmark className="w-4 h-4" />
@@ -316,7 +342,7 @@ export const AndroidHeader: React.FC<AndroidHeaderProps> = ({
           {isMaster && onOpenMasterHub && (
             <button
               onClick={onOpenMasterHub}
-              title="Open Master Account Upload, Certificate Verification & Staff Approval Hub"
+              title="Open Master Account Upload, Head Office Exam Readiness & Staff Approval Hub"
               className="relative flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-amber-300 text-slate-950 text-xs font-black shadow-md shadow-amber-500/20 ring-1 ring-amber-200/60 active:scale-95 transition-all cursor-pointer whitespace-nowrap shrink-0"
             >
               <Crown className="w-3.5 h-3.5 text-slate-950 shrink-0" />
@@ -344,10 +370,10 @@ export const AndroidHeader: React.FC<AndroidHeaderProps> = ({
           {currentUser && onOpenAuthModal && (
             <button
               onClick={onOpenAuthModal}
-              className="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold transition-all cursor-pointer"
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 text-xs font-bold transition-all cursor-pointer"
               title={`Signed in as ${currentUser.displayName} (${currentUser.position}) — Click to Log In / Switch Account`}
             >
-              <UserCheck className="w-3.5 h-3.5 text-emerald-400" />
+              <UserCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
               <span className="max-w-[100px] truncate hidden sm:inline">
                 {currentUser.displayName.split(' ')[0]}
               </span>
@@ -358,7 +384,7 @@ export const AndroidHeader: React.FC<AndroidHeaderProps> = ({
           {currentUser && onSignOut ? (
             <button
               onClick={onSignOut}
-              className="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-red-950/80 hover:bg-red-900 border border-red-700/70 text-red-200 text-xs font-bold transition-all cursor-pointer"
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-red-50 dark:bg-red-950/80 hover:bg-red-100 dark:hover:bg-red-900 border border-red-200 dark:border-red-700/70 text-red-700 dark:text-red-200 text-xs font-bold transition-all cursor-pointer"
               title={`Log out (${currentUser.email})`}
             >
               <LogOut className="w-3.5 h-3.5" />
@@ -379,7 +405,7 @@ export const AndroidHeader: React.FC<AndroidHeaderProps> = ({
           {showPhoneToggle && (
             <button
               onClick={togglePhoneFrame}
-              className="hidden md:flex items-center justify-center p-2 rounded-full hover:bg-slate-800 text-slate-400 hover:text-slate-200 transition-all"
+              className="hidden md:flex items-center justify-center p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 transition-all cursor-pointer"
               title={isPhoneFrame ? 'Switch to Full Width View' : 'Simulate Android Phone Frame'}
             >
               {isPhoneFrame ? <Monitor className="w-4 h-4" /> : <Smartphone className="w-4 h-4" />}
@@ -390,13 +416,13 @@ export const AndroidHeader: React.FC<AndroidHeaderProps> = ({
 
       {/* Persistent Master Account Control Bar (Always Visible for Master Accounts Across All Tabs) */}
       {isMaster && onOpenMasterHub && (
-        <div className="px-4 py-1.5 bg-gradient-to-r from-amber-950/95 via-slate-900 to-amber-950/90 border-t border-amber-500/40 flex items-center justify-between gap-2 overflow-x-auto no-scrollbar">
+        <div className="px-4 py-1.5 bg-gradient-to-r from-amber-50 via-white to-amber-50 dark:from-amber-950/95 dark:via-slate-900 dark:to-amber-950/90 border-t border-amber-200 dark:border-amber-500/40 flex items-center justify-between gap-2 overflow-x-auto no-scrollbar">
           <div className="flex items-center gap-1.5 shrink-0">
             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-500 text-slate-950 text-[10px] font-black uppercase tracking-wider">
               <Crown className="w-3 h-3 text-slate-950" />
               <span>Master Account</span>
             </span>
-            <span className="text-[11px] font-bold text-amber-200 hidden md:inline truncate max-w-[200px]">
+            <span className="text-[11px] font-bold text-amber-900 dark:text-amber-200 hidden md:inline truncate max-w-[200px]">
               {currentUser?.displayName}
             </span>
           </div>
@@ -408,7 +434,7 @@ export const AndroidHeader: React.FC<AndroidHeaderProps> = ({
               className={`px-2.5 py-1 rounded-lg text-[11px] font-black flex items-center gap-1 transition-all cursor-pointer ${
                 activeTab === 'master'
                   ? 'bg-amber-400 text-slate-950 shadow-sm'
-                  : 'bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-500/50'
+                  : 'bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 dark:bg-amber-500/20 dark:hover:bg-amber-500/30 dark:text-amber-200 dark:border-amber-500/50'
               }`}
             >
               <Crown className="w-3 h-3" />
@@ -418,12 +444,12 @@ export const AndroidHeader: React.FC<AndroidHeaderProps> = ({
             <button
               type="button"
               onClick={() =>
-                onOpenMasterHubSection ? onOpenMasterHubSection('certificates') : onOpenMasterHub()
+                onOpenMasterHubSection ? onOpenMasterHubSection('readiness') : onOpenMasterHub()
               }
-              className="px-2.5 py-1 rounded-lg bg-emerald-950/90 hover:bg-emerald-900 text-emerald-300 border border-emerald-600/50 text-[11px] font-bold flex items-center gap-1 transition-all cursor-pointer"
+              className="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 dark:bg-emerald-950/90 dark:hover:bg-emerald-900 dark:text-emerald-300 dark:border-emerald-600/50 text-[11px] font-bold flex items-center gap-1 transition-all cursor-pointer whitespace-nowrap shrink-0"
             >
-              <Award className="w-3 h-3 text-emerald-400" />
-              <span>Verify Certificates</span>
+              <ClipboardCheck className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+              <span>Exam Readiness</span>
             </button>
 
             <button
@@ -431,9 +457,9 @@ export const AndroidHeader: React.FC<AndroidHeaderProps> = ({
               onClick={() =>
                 onOpenMasterHubSection ? onOpenMasterHubSection('approvals') : onOpenMasterHub()
               }
-              className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/40 text-[11px] font-bold flex items-center gap-1 transition-all cursor-pointer"
+              className="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 text-amber-800 border border-amber-300 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-amber-300 dark:border-amber-500/40 text-[11px] font-bold flex items-center gap-1 transition-all cursor-pointer"
             >
-              <UserCheck className="w-3 h-3 text-amber-400" />
+              <UserCheck className="w-3 h-3 text-amber-600 dark:text-amber-400" />
               <span>Staff Approvals</span>
               {pendingApprovalsCount > 0 && (
                 <span className="px-1.5 py-0.2 rounded-full bg-red-600 text-white text-[9px] font-black">
@@ -447,9 +473,9 @@ export const AndroidHeader: React.FC<AndroidHeaderProps> = ({
               onClick={() =>
                 onOpenMasterHubSection ? onOpenMasterHubSection('uploader') : onOpenMasterHub()
               }
-              className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-[11px] font-bold flex items-center gap-1 transition-all cursor-pointer"
+              className="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 dark:border-slate-700 text-[11px] font-bold flex items-center gap-1 transition-all cursor-pointer"
             >
-              <Upload className="w-3 h-3 text-amber-400" />
+              <Upload className="w-3 h-3 text-amber-600 dark:text-amber-400" />
               <span>Upload SOPs &amp; Checklists</span>
             </button>
 
@@ -458,9 +484,9 @@ export const AndroidHeader: React.FC<AndroidHeaderProps> = ({
               onClick={() =>
                 onOpenMasterHubSection ? onOpenMasterHubSection('credentials') : onOpenMasterHub()
               }
-              className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 text-[11px] font-bold flex items-center gap-1 transition-all cursor-pointer"
+              className="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 dark:border-slate-700 text-[11px] font-bold flex items-center gap-1 transition-all cursor-pointer"
             >
-              <KeyRound className="w-3 h-3 text-amber-400" />
+              <KeyRound className="w-3 h-3 text-amber-600 dark:text-amber-400" />
               <span className="hidden sm:inline">Master Credentials</span>
             </button>
 
@@ -471,7 +497,7 @@ export const AndroidHeader: React.FC<AndroidHeaderProps> = ({
                 className={`px-2.5 py-1 rounded-lg text-[11px] font-black flex items-center gap-1 transition-all cursor-pointer ${
                   activeTab === 'it'
                     ? 'bg-cyan-400 text-slate-950 shadow-sm'
-                    : 'bg-cyan-950/90 hover:bg-cyan-900 text-cyan-300 border border-cyan-500/50'
+                    : 'bg-cyan-50 hover:bg-cyan-100 text-cyan-800 border border-cyan-300 dark:bg-cyan-950/90 dark:hover:bg-cyan-900 dark:text-cyan-300 dark:border-cyan-500/50'
                 }`}
               >
                 <Cpu className="w-3 h-3" />
@@ -484,13 +510,13 @@ export const AndroidHeader: React.FC<AndroidHeaderProps> = ({
 
       {/* Persistent IT Hub Account Control Bar (Always Visible for IT Hub Accounts Across All Tabs) */}
       {isIt && onOpenItHub && (
-        <div className="px-4 py-1.5 bg-gradient-to-r from-cyan-950/95 via-slate-900 to-cyan-950/90 border-t border-cyan-500/40 flex items-center justify-between gap-2 overflow-x-auto no-scrollbar">
+        <div className="px-4 py-1.5 bg-gradient-to-r from-cyan-50 via-white to-cyan-50 dark:from-cyan-950/95 dark:via-slate-900 dark:to-cyan-950/90 border-t border-cyan-200 dark:border-cyan-500/40 flex items-center justify-between gap-2 overflow-x-auto no-scrollbar">
           <div className="flex items-center gap-1.5 shrink-0">
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-cyan-400 text-slate-950 text-[10px] font-black uppercase tracking-wider">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-cyan-500 text-slate-950 text-[10px] font-black uppercase tracking-wider">
               <Cpu className="w-3 h-3 text-slate-950" />
               <span>IT Hub Account</span>
             </span>
-            <span className="text-[11px] font-bold text-cyan-200 hidden md:inline truncate max-w-[200px]">
+            <span className="text-[11px] font-bold text-cyan-900 dark:text-cyan-200 hidden md:inline truncate max-w-[200px]">
               {currentUser?.displayName}
             </span>
           </div>
@@ -501,9 +527,9 @@ export const AndroidHeader: React.FC<AndroidHeaderProps> = ({
               onClick={() =>
                 onOpenItHubSection ? onOpenItHubSection('features') : onOpenItHub()
               }
-              className="px-2.5 py-1 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-200 border border-cyan-500/50 text-[11px] font-bold flex items-center gap-1 transition-all cursor-pointer"
+              className="px-2.5 py-1 rounded-lg bg-cyan-100 hover:bg-cyan-200 text-cyan-900 border border-cyan-300 dark:bg-cyan-500/20 dark:hover:bg-cyan-500/30 dark:text-cyan-200 dark:border-cyan-500/50 text-[11px] font-bold flex items-center gap-1 transition-all cursor-pointer"
             >
-              <Sliders className="w-3 h-3 text-cyan-300" />
+              <Sliders className="w-3 h-3 text-cyan-700 dark:text-cyan-300" />
               <span>Add / Remove Features</span>
             </button>
 
@@ -512,9 +538,9 @@ export const AndroidHeader: React.FC<AndroidHeaderProps> = ({
               onClick={() =>
                 onOpenItHubSection ? onOpenItHubSection('branches') : onOpenItHub()
               }
-              className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-cyan-500/40 text-[11px] font-bold flex items-center gap-1 transition-all cursor-pointer"
+              className="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 text-cyan-800 border border-cyan-300 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-cyan-300 dark:border-cyan-500/40 text-[11px] font-bold flex items-center gap-1 transition-all cursor-pointer"
             >
-              <Building2 className="w-3 h-3 text-cyan-400" />
+              <Building2 className="w-3 h-3 text-cyan-600 dark:text-cyan-400" />
               <span>Edit Branch List</span>
             </button>
 
@@ -523,9 +549,9 @@ export const AndroidHeader: React.FC<AndroidHeaderProps> = ({
               onClick={() =>
                 onOpenItHubSection ? onOpenItHubSection('positions') : onOpenItHub()
               }
-              className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/40 text-[11px] font-bold flex items-center gap-1 transition-all cursor-pointer"
+              className="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 text-amber-800 border border-amber-300 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-amber-300 dark:border-amber-500/40 text-[11px] font-bold flex items-center gap-1 transition-all cursor-pointer"
             >
-              <Briefcase className="w-3 h-3 text-amber-400" />
+              <Briefcase className="w-3 h-3 text-amber-600 dark:text-amber-400" />
               <span>Edit Branch Positions</span>
             </button>
 
@@ -534,9 +560,9 @@ export const AndroidHeader: React.FC<AndroidHeaderProps> = ({
               onClick={() =>
                 onOpenItHubSection ? onOpenItHubSection('troubleshooting') : onOpenItHub()
               }
-              className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/40 text-[11px] font-bold flex items-center gap-1 transition-all cursor-pointer"
+              className="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 text-emerald-800 border border-emerald-300 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-emerald-300 dark:border-emerald-500/40 text-[11px] font-bold flex items-center gap-1 transition-all cursor-pointer"
             >
-              <Wrench className="w-3 h-3 text-emerald-400" />
+              <Wrench className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
               <span>IT Troubleshooting</span>
             </button>
           </div>
@@ -545,22 +571,22 @@ export const AndroidHeader: React.FC<AndroidHeaderProps> = ({
 
       {/* Expandable Quick-Access Related Documents Search Bar & Live Results */}
       {isQuickSearchOpen && showQuickSearch && (
-        <div className="px-4 pb-3 pt-1 bg-slate-900/98 border-t border-slate-800/80 shadow-2xl animate-in slide-in-from-top-1 duration-150">
+        <div className="px-4 pb-3 pt-1 bg-white/98 dark:bg-slate-900/98 border-t border-slate-200 dark:border-slate-800/80 shadow-2xl animate-in slide-in-from-top-1 duration-150">
           <div className="relative">
-            <Search className="w-4 h-4 text-amber-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-4 h-4 text-amber-600 dark:text-amber-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               ref={searchInputRef}
               type="text"
               value={quickQuery}
               onChange={(e) => setQuickQuery(e.target.value)}
               placeholder="Quick-access search for related SOPs, policies, RA 10611, keywords..."
-              className="w-full bg-slate-950 border border-slate-700 focus:border-amber-500 rounded-xl pl-10 pr-20 py-2.5 text-xs sm:text-sm text-white placeholder:text-slate-500 focus:outline-none transition-colors"
+              className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 focus:border-amber-500 rounded-xl pl-10 pr-20 py-2.5 text-xs sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none transition-colors"
             />
             <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
               {quickQuery && (
                 <button
                   onClick={() => setQuickQuery('')}
-                  className="p-1 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white"
+                  className="p-1 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
                   title="Clear search"
                 >
                   <X className="w-3.5 h-3.5" />
@@ -568,7 +594,7 @@ export const AndroidHeader: React.FC<AndroidHeaderProps> = ({
               )}
               <button
                 onClick={() => setIsQuickSearchOpen(false)}
-                className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[10px] font-bold text-slate-300"
+                className="px-2 py-1 rounded-lg bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-[10px] font-bold text-slate-700 dark:text-slate-300"
               >
                 ESC
               </button>
@@ -584,7 +610,7 @@ export const AndroidHeader: React.FC<AndroidHeaderProps> = ({
               <button
                 key={tag}
                 onClick={() => setQuickQuery(tag.replace(/^SOP#\d+\s*/, ''))}
-                className="px-2 py-0.5 rounded-md bg-slate-800/90 hover:bg-red-950/80 text-slate-300 hover:text-amber-300 border border-slate-700 hover:border-amber-600/50 text-[10px] font-semibold whitespace-nowrap transition-colors"
+                className="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-red-50 text-slate-700 hover:text-red-700 border border-slate-200 hover:border-red-300 dark:bg-slate-800/90 dark:hover:bg-red-950/80 dark:text-slate-300 dark:hover:text-amber-300 dark:border-slate-700 dark:hover:border-amber-600/50 text-[10px] font-semibold whitespace-nowrap transition-colors"
               >
                 {tag}
               </button>
@@ -592,10 +618,10 @@ export const AndroidHeader: React.FC<AndroidHeaderProps> = ({
           </div>
 
           {/* Live Related Documents List */}
-          <div className="mt-1 max-h-72 overflow-y-auto divide-y divide-slate-800/60 rounded-xl border border-slate-800 bg-slate-950/90">
-            <div className="px-3 py-1.5 bg-slate-900/90 flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-400">
+          <div className="mt-1 max-h-72 overflow-y-auto divide-y divide-slate-200 dark:divide-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950/90">
+            <div className="px-3 py-1.5 bg-slate-50 dark:bg-slate-900/90 flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               <span className="flex items-center gap-1.5">
-                <Layers className="w-3 h-3 text-amber-400" />
+                <Layers className="w-3 h-3 text-amber-600 dark:text-amber-400" />
                 {quickQuery.trim()
                   ? `Matching & Related Documents (${quickSearchResults.length})`
                   : activeDoc
@@ -607,7 +633,7 @@ export const AndroidHeader: React.FC<AndroidHeaderProps> = ({
                   setIsQuickSearchOpen(false);
                   onSearchClick();
                 }}
-                className="text-amber-400 hover:underline normal-case font-semibold"
+                className="text-amber-700 dark:text-amber-400 hover:underline normal-case font-semibold"
               >
                 Open Full Library Search
               </button>
@@ -623,32 +649,32 @@ export const AndroidHeader: React.FC<AndroidHeaderProps> = ({
                     }
                     setIsQuickSearchOpen(false);
                   }}
-                  className="w-full text-left px-3 py-2.5 hover:bg-slate-900/90 transition-colors flex items-center justify-between gap-3 group"
+                  className="w-full text-left px-3 py-2.5 hover:bg-slate-50 dark:hover:bg-slate-900/90 transition-colors flex items-center justify-between gap-3 group"
                 >
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5 mb-0.5">
-                      <span className="font-mono text-[10px] font-bold px-1.5 py-0.2 rounded bg-red-950 text-red-300 border border-red-800/60">
+                      <span className="font-mono text-[10px] font-bold px-1.5 py-0.2 rounded bg-red-50 text-red-700 border border-red-200 dark:bg-red-950 dark:text-red-300 dark:border-red-800/60">
                         {doc.code}
                       </span>
-                      <span className="text-[9px] font-bold uppercase px-1.5 py-0.2 rounded bg-slate-800 text-amber-300 border border-slate-700">
+                      <span className="text-[9px] font-bold uppercase px-1.5 py-0.2 rounded bg-amber-50 text-amber-800 border border-amber-200 dark:bg-slate-800 dark:text-amber-300 dark:border-slate-700">
                         {doc.type}
                       </span>
-                      <span className="text-[10px] text-slate-400 truncate">
+                      <span className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
                         {doc.category}
                       </span>
                     </div>
-                    <div className="text-xs font-bold text-slate-100 group-hover:text-amber-300 transition-colors truncate">
+                    <div className="text-xs font-bold text-slate-900 dark:text-slate-100 group-hover:text-red-700 dark:group-hover:text-amber-300 transition-colors truncate">
                       {doc.title}
                     </div>
-                    <p className="text-[11px] text-slate-400 truncate mt-0.5">
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
                       {doc.summary}
                     </p>
                   </div>
-                  <ChevronRight className="w-4 h-4 text-slate-500 group-hover:text-amber-400 flex-shrink-0 transition-transform group-hover:translate-x-0.5" />
+                  <ChevronRight className="w-4 h-4 text-slate-400 dark:text-slate-500 group-hover:text-amber-600 dark:group-hover:text-amber-400 flex-shrink-0 transition-transform group-hover:translate-x-0.5" />
                 </button>
               ))
             ) : (
-              <div className="p-4 text-center text-xs text-slate-400">
+              <div className="p-4 text-center text-xs text-slate-500 dark:text-slate-400">
                 No matching documents found for "{quickQuery}". Try searching by code (e.g. RA 10611, SOP#001, IKQAP#003) or topic.
               </div>
             )}

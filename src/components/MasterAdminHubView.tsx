@@ -23,18 +23,20 @@ import {
   Pencil,
   Save,
   X,
-  Award,
   Search,
-  Eye,
   Cpu,
+  Mail,
+  Send,
+  ExternalLink,
+  Link2,
+  RotateCcw,
+  GraduationCap,
 } from 'lucide-react';
 import {
   PortalUser,
   FoodSafetyDoc,
   DocumentType,
   DepartmentCategory,
-  TrainingCertificateRecord,
-  CertificateVerificationStatus,
   ItPortalConfig,
   AccountRole,
 } from '../types/foodSafety';
@@ -44,6 +46,8 @@ import {
   DEFAULT_BRANCH_LIST,
   DEFAULT_POSITION_LIST,
   getPositionsForBranch,
+  getLocalPortalAccountsFast,
+  isMasterAccountUser,
   fetchAllPortalAccounts,
   subscribeToPortalAccounts,
   updateAccountApprovalStatus,
@@ -52,15 +56,8 @@ import {
   parseDocumentWithAI,
   publishCustomDocument,
   removeCustomDocument,
-  fetchAllIssuedCertificates,
-  subscribeToIssuedCertificates,
-  updateCertificateStatusByMaster,
-  issueOrUpdateTrainingCertificate,
-  verifyTrainingCertificateByCode,
-  findMatchingCertificateInList,
-  extractCleanCertQuery,
+  resetReviewQuizStatusForUser,
 } from '../services/authAndUploadService';
-import { TrainingCertificateModal } from './TrainingCertificateModal';
 import { SendVideoToDriveButton } from './SendVideoToDriveButton';
 
 interface MasterAdminHubViewProps {
@@ -73,9 +70,7 @@ interface MasterAdminHubViewProps {
   onLaunchAIWithDoc: (doc: FoodSafetyDoc) => void;
   onAccountsChanged?: (pendingCount: number) => void;
   onAccountProfileUpdated?: (updatedAccount: PortalUser) => void;
-  initialCertVerifyCode?: string | null;
-  onClearInitialCertVerifyCode?: () => void;
-  initialSection?: 'approvals' | 'uploader' | 'certificates' | 'credentials' | null;
+  initialSection?: 'approvals' | 'uploader' | 'readiness' | 'credentials' | null;
   onClearInitialSection?: () => void;
   itConfig?: ItPortalConfig;
   onOpenItHub?: () => void;
@@ -166,8 +161,6 @@ export const MasterAdminHubView: React.FC<MasterAdminHubViewProps> = ({
   onLaunchAIWithDoc,
   onAccountsChanged,
   onAccountProfileUpdated,
-  initialCertVerifyCode,
-  onClearInitialCertVerifyCode,
   initialSection,
   onClearInitialSection,
   itConfig,
@@ -183,8 +176,8 @@ export const MasterAdminHubView: React.FC<MasterAdminHubViewProps> = ({
       : DEFAULT_POSITION_LIST;
 
   const [activeSection, setActiveSection] = useState<
-    'approvals' | 'uploader' | 'certificates' | 'credentials'
-  >(initialSection || 'certificates');
+    'approvals' | 'uploader' | 'readiness' | 'credentials'
+  >(initialSection || 'readiness');
 
   useEffect(() => {
     if (initialSection) {
@@ -195,10 +188,12 @@ export const MasterAdminHubView: React.FC<MasterAdminHubViewProps> = ({
     }
   }, [initialSection, onClearInitialSection]);
 
-  // Accounts state
-  const [accounts, setAccounts] = useState<PortalUser[]>([]);
+  // Accounts state (seeded synchronously so accounts render immediately without flicker)
+  const [accounts, setAccounts] = useState<PortalUser[]>(() => getLocalPortalAccountsFast());
   const [accountFilter, setAccountFilter] = useState<'all' | 'pending' | 'approved' | 'rejected'>('all');
   const [loadingAccounts, setLoadingAccounts] = useState(false);
+  const [processingAccountUid, setProcessingAccountUid] = useState<string | null>(null);
+  const [creatingStaff, setCreatingStaff] = useState(false);
 
   // Master Edit Staff Name / Position / Branch state
   const [editingAccountUid, setEditingAccountUid] = useState<string | null>(null);
@@ -219,15 +214,30 @@ export const MasterAdminHubView: React.FC<MasterAdminHubViewProps> = ({
   const [newStaffRole, setNewStaffRole] = useState<AccountRole>('staff');
   const [showAddStaffForm, setShowAddStaffForm] = useState(false);
 
-  // Certificate Verification & Single-Certificate Registry state
-  const [certificates, setCertificates] = useState<TrainingCertificateRecord[]>([]);
-  const [loadingCertificates, setLoadingCertificates] = useState(false);
-  const [isVerifyingCert, setIsVerifyingCert] = useState(false);
-  const [certSearchQuery, setCertSearchQuery] = useState('');
-  const [verifiedLookupResult, setVerifiedLookupResult] = useState<TrainingCertificateRecord | null>(null);
-  const [certLookupAttempted, setCertLookupAttempted] = useState(false);
-  const [previewCert, setPreviewCert] = useState<TrainingCertificateRecord | null>(null);
-  const [certStatusMessage, setCertStatusMessage] = useState<string | null>(null);
+  // Send Email Invite to Register (with Compose Message & Auto Pre-Approve) state
+  const [showEmailInviteComposer, setShowEmailInviteComposer] = useState(true);
+  const [inviteName, setInviteName] = useState('');
+  const [inviteEmail, setInviteEmail] = useState('');
+  const [invitePassword, setInvitePassword] = useState('Staff2026!');
+  const [inviteBranch, setInviteBranch] = useState(
+    branchList[0] || 'Jiangnan Hotpot - SM Mall of Asia'
+  );
+  const [invitePosition, setInvitePosition] = useState(positionList[0] || 'FOH Receptionist');
+  const [inviteRole, setInviteRole] = useState<AccountRole>('staff');
+  const [inviteAutoApprove, setInviteAutoApprove] = useState(true);
+  const [inviteSubject, setInviteSubject] = useState(
+    'Invitation to Register & Sign In — Imperial Kitchen Group L&D Food Safety Portal'
+  );
+  const [inviteCustomBodyEdited, setInviteCustomBodyEdited] = useState(false);
+  const [inviteBody, setInviteBody] = useState('');
+  const [isSendingInvite, setIsSendingInvite] = useState(false);
+  const [inviteStatusBanner, setInviteStatusBanner] = useState<string | null>(null);
+
+  // Head Office Certification Exam Readiness tracking state
+  const [readinessSearchQuery, setReadinessSearchQuery] = useState('');
+  const [readinessFilter, setReadinessFilter] = useState<'all' | 'ready' | 'pending'>('all');
+  const [readinessNotice, setReadinessNotice] = useState<string | null>(null);
+  const [resettingUid, setResettingUid] = useState<string | null>(null);
 
   // Uploader state
   const [docType, setDocType] = useState<DocumentType>('checklist');
@@ -246,28 +256,22 @@ export const MasterAdminHubView: React.FC<MasterAdminHubViewProps> = ({
 
   const customDocs = documents.filter((d) => d.isCustom);
   const pendingAccountsCount = accounts.filter((a) => a.role !== 'master' && a.status === 'pending').length;
-  const verifiedCertificatesCount = certificates.filter((c) => c.status === 'verified').length;
+  const readyForExamCount = accounts.filter(
+    (a) => a.examReadinessStatus === 'ready_for_head_office_exam'
+  ).length;
 
   const loadAccounts = async () => {
     setLoadingAccounts(true);
     try {
-      const list = await fetchAllPortalAccounts();
+      const list = await fetchAllPortalAccounts({ forceRefresh: true });
       setAccounts(list);
       if (onAccountsChanged) {
-        onAccountsChanged(list.filter((a) => a.role !== 'master' && a.status === 'pending').length);
+        onAccountsChanged(
+          list.filter((a) => !isMasterAccountUser(a) && a.status === 'pending').length
+        );
       }
     } finally {
       setLoadingAccounts(false);
-    }
-  };
-
-  const loadCertificates = async () => {
-    setLoadingCertificates(true);
-    try {
-      const list = await fetchAllIssuedCertificates();
-      setCertificates(list);
-    } finally {
-      setLoadingCertificates(false);
     }
   };
 
@@ -275,105 +279,32 @@ export const MasterAdminHubView: React.FC<MasterAdminHubViewProps> = ({
     const unsubscribe = subscribeToPortalAccounts((list) => {
       setAccounts(list);
       if (onAccountsChanged) {
-        onAccountsChanged(list.filter((a) => a.role !== 'master' && a.status === 'pending').length);
+        onAccountsChanged(
+          list.filter((a) => !isMasterAccountUser(a) && a.status === 'pending').length
+        );
       }
     });
     return () => unsubscribe();
   }, [onAccountsChanged]);
 
-  useEffect(() => {
-    const unsubCerts = subscribeToIssuedCertificates((list) => {
-      setCertificates(list);
-    });
-    return () => unsubCerts();
-  }, []);
-
-  const handleVerifyCertificateQuery = async (e?: React.FormEvent, customCode?: string) => {
-    if (e) e.preventDefault();
-    const raw = (customCode !== undefined ? customCode : certSearchQuery).trim();
-    const cleaned = extractCleanCertQuery(raw);
-    if (!cleaned) {
-      setCertLookupAttempted(false);
-      setVerifiedLookupResult(null);
-      return;
-    }
-
-    // Normalize input box if user pasted share text with a serial code inside
-    if (customCode === undefined && cleaned.startsWith('IKG-LD-') && raw !== cleaned) {
-      setCertSearchQuery(cleaned);
-    }
-
-    // 1. Instant synchronous check against loaded certificates & accounts
-    const immediateHit = findMatchingCertificateInList(cleaned, certificates, accounts);
-    if (immediateHit) {
-      setVerifiedLookupResult(immediateHit);
-      setCertLookupAttempted(true);
-    }
-
-    // 2. Full cross-store verification (Express + Firestore + LocalStorage + Account Self-Healing)
-    setIsVerifyingCert(true);
+  const handleResetStaffReadiness = async (acc: PortalUser) => {
+    setResettingUid(acc.uid);
     try {
-      const { certificate, allCertificates } = await verifyTrainingCertificateByCode(cleaned);
-      setCertificates(allCertificates);
-      setVerifiedLookupResult(certificate || immediateHit || null);
-      setCertLookupAttempted(true);
-    } finally {
-      setIsVerifyingCert(false);
-    }
-  };
-
-  useEffect(() => {
-    if (initialCertVerifyCode && initialCertVerifyCode.trim()) {
-      const code = extractCleanCertQuery(initialCertVerifyCode);
-      setActiveSection('certificates');
-      setCertSearchQuery(code);
-      handleVerifyCertificateQuery(undefined, code);
-      if (onClearInitialCertVerifyCode) {
-        onClearInitialCertVerifyCode();
+      const updated = await resetReviewQuizStatusForUser(acc);
+      setAccounts(updated);
+      const matched = updated.find(
+        (u) => u.uid === acc.uid || u.email.toLowerCase() === acc.email.toLowerCase()
+      );
+      if (matched && onAccountProfileUpdated) {
+        onAccountProfileUpdated(matched);
       }
+      setReadinessNotice(
+        `Reset 50-Question Review Quiz status for ${acc.displayName} back to Pending.`
+      );
+      setTimeout(() => setReadinessNotice(null), 4000);
+    } finally {
+      setResettingUid(null);
     }
-  }, [initialCertVerifyCode]);
-
-  const handleToggleCertificateStatus = async (
-    cert: TrainingCertificateRecord,
-    nextStatus: CertificateVerificationStatus
-  ) => {
-    const updatedList = await updateCertificateStatusByMaster(cert, nextStatus);
-    setCertificates(updatedList);
-    const refreshed =
-      updatedList.find((c) => c.id === cert.id || c.serialCode === cert.serialCode) || null;
-    if (verifiedLookupResult && verifiedLookupResult.serialCode === cert.serialCode) {
-      setVerifiedLookupResult(refreshed);
-    }
-    setCertStatusMessage(
-      nextStatus === 'verified'
-        ? `Certificate ${cert.serialCode} (${cert.staffName}) marked as VERIFIED & AUTHENTIC in Master Hub.`
-        : `Certificate ${cert.serialCode} (${cert.staffName}) marked as REVOKED in Master Hub.`
-    );
-    setTimeout(() => setCertStatusMessage(null), 4000);
-  };
-
-  const handleMasterIssueSingleCertForAccount = async (acc: PortalUser) => {
-    const issued = await issueOrUpdateTrainingCertificate({
-      staffName: acc.displayName,
-      staffEmail: acc.email,
-      staffPosition: acc.position,
-      staffBranch: acc.branch,
-      quizTitle: 'Food Safety, SOP & Operational Compliance Competency Assessment',
-      score: 10,
-      totalQuestions: 10,
-      status: 'verified',
-    });
-    const refreshed = await fetchAllIssuedCertificates();
-    setCertificates(refreshed);
-    setActiveSection('certificates');
-    setCertSearchQuery(issued.serialCode);
-    setCertLookupAttempted(true);
-    setVerifiedLookupResult(issued);
-    setCertStatusMessage(
-      `Issued & verified single official certificate (${issued.serialCode}) for ${acc.displayName}.`
-    );
-    setTimeout(() => setCertStatusMessage(null), 4000);
   };
 
   const handleCopy = (val: string, key: string) => {
@@ -387,10 +318,42 @@ export const MasterAdminHubView: React.FC<MasterAdminHubViewProps> = ({
     status: 'pending' | 'approved' | 'rejected',
     role?: AccountRole
   ) => {
-    const updated = await updateAccountApprovalStatus(acc, status, role);
-    setAccounts(updated);
-    if (onAccountsChanged) {
-      onAccountsChanged(updated.filter((a) => a.status === 'pending').length);
+    setProcessingAccountUid(acc.uid);
+    // Optimistic UI update immediately so button click feels instant
+    const nextRole = role || acc.role;
+    const optimisticStatus = nextRole === 'master' || nextRole === 'it' ? 'approved' : status;
+    setAccounts((prev) => {
+      const next = prev.map((item) =>
+        item.uid === acc.uid || item.email.toLowerCase() === acc.email.toLowerCase()
+          ? { ...item, status: optimisticStatus, role: nextRole }
+          : item
+      );
+      if (onAccountsChanged) {
+        onAccountsChanged(
+          next.filter((a) => !isMasterAccountUser(a) && a.status === 'pending').length
+        );
+      }
+      return next;
+    });
+
+    try {
+      const updated = await updateAccountApprovalStatus(acc, status, role);
+      setAccounts(updated);
+      if (onAccountsChanged) {
+        onAccountsChanged(
+          updated.filter((a) => !isMasterAccountUser(a) && a.status === 'pending').length
+        );
+      }
+      const actionLabel =
+        role === 'master'
+          ? `Promoted ${acc.displayName} to Master Account`
+          : status === 'approved'
+          ? `Approved ${acc.displayName} for immediate portal login`
+          : `Declined / revoked access for ${acc.displayName}`;
+      setSavedProfileMessage(actionLabel);
+      setTimeout(() => setSavedProfileMessage(null), 4000);
+    } finally {
+      setProcessingAccountUid(null);
     }
   };
 
@@ -427,7 +390,7 @@ export const MasterAdminHubView: React.FC<MasterAdminHubViewProps> = ({
       }
       setEditingAccountUid(null);
       setSavedProfileMessage(
-        `Updated certificate identity for ${editDisplayName.trim()} (${editPosition.trim()})`
+        `Updated profile identity for ${editDisplayName.trim()} (${editPosition.trim()})`
       );
       setTimeout(() => setSavedProfileMessage(null), 4000);
     } finally {
@@ -435,26 +398,279 @@ export const MasterAdminHubView: React.FC<MasterAdminHubViewProps> = ({
     }
   };
 
+  const buildInviteRegistrationUrl = (
+    emailVal = inviteEmail,
+    nameVal = inviteName,
+    branchVal = inviteBranch,
+    posVal = invitePosition
+  ) => {
+    const baseUrl =
+      typeof window !== 'undefined'
+        ? `${window.location.origin}${window.location.pathname}`
+        : 'https://johndavedeleon005.github.io/';
+    const params = new URLSearchParams();
+    if (emailVal.trim()) params.set('inviteEmail', emailVal.trim().toLowerCase());
+    if (nameVal.trim()) params.set('inviteName', nameVal.trim());
+    if (branchVal.trim()) params.set('inviteBranch', branchVal.trim());
+    if (posVal.trim()) params.set('invitePosition', posVal.trim());
+    params.set('invited', '1');
+    return `${baseUrl}?${params.toString()}`;
+  };
+
+  const generateDefaultInviteMessage = (
+    nameVal = inviteName,
+    emailVal = inviteEmail,
+    pwVal = invitePassword,
+    branchVal = inviteBranch,
+    posVal = invitePosition,
+    autoApproveVal = inviteAutoApprove
+  ) => {
+    const recipientLabel = nameVal.trim() || 'Team Member';
+    const recipientEmail = emailVal.trim().toLowerCase() || 'staff@jiangnanhotpot.com';
+    const tempPw = pwVal.trim() || 'Staff2026!';
+    const link = buildInviteRegistrationUrl(recipientEmail, nameVal, branchVal, posVal);
+
+    return `Dear ${recipientLabel},
+
+You are officially invited to register and access the Imperial Kitchen Group L&D Department — Jiangnan Hotpot Food Safety, SOP & Competency Portal.
+
+ASSIGNED PROFILE & CREDENTIALS:
+• Full Name: ${recipientLabel}
+• Assigned Branch: ${branchVal}
+• Assigned Position: ${posVal}
+• Login Email / ID: ${recipientEmail}
+• Temporary Password: ${tempPw}
+• Account Approval Status: ${
+      autoApproveVal
+        ? 'PRE-APPROVED BY MASTER ACCOUNT (Instant Login Ready)'
+        : 'Pending Master Account Approval upon Registration'
+    }
+
+DIRECT REGISTRATION & INSTANT SIGN-IN LINK:
+${link}
+
+HOW TO ACCESS THE PORTAL:
+1. Click the Direct Registration & Sign-In link above.
+2. Because your account is pre-approved, you can Sign In immediately using your Email (${recipientEmail}) and Temporary Password (${tempPw}), OR complete the Registration tab to set your own custom password.
+3. Complete your required Station Checklists, Spin-the-Wheel 15s Pop-Up Quiz, and the 50-Question All-SOP Review Quiz to achieve "Ready for Certification Exam from Head Office" status.
+
+Warm regards,
+${currentUser.displayName || 'Imperial Kitchen Group L&D Department'}
+Master Account Administration (${MASTER_ACCOUNT_DETAILS.googleOwnerEmail})`;
+  };
+
+  useEffect(() => {
+    if (!inviteCustomBodyEdited) {
+      setInviteBody(
+        generateDefaultInviteMessage(
+          inviteName,
+          inviteEmail,
+          invitePassword,
+          inviteBranch,
+          invitePosition,
+          inviteAutoApprove
+        )
+      );
+    }
+  }, [
+    inviteName,
+    inviteEmail,
+    invitePassword,
+    inviteBranch,
+    invitePosition,
+    inviteAutoApprove,
+    inviteCustomBodyEdited,
+  ]);
+
   const handleMasterCreateApprovedStaff = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newStaffName.trim() || !newStaffEmail.trim()) return;
+    if (!newStaffName.trim() || !newStaffEmail.trim() || creatingStaff) return;
+    const cleanPw = (newStaffPassword || 'Staff2026!').trim();
+    const cleanEmail = newStaffEmail.trim().toLowerCase();
+    setCreatingStaff(true);
+    setUploadError(null);
     try {
-      const created = await registerStaffAccount({
-        displayName: newStaffName,
-        email: newStaffEmail,
-        password: newStaffPassword || 'Staff2026!',
+      await registerStaffAccount({
+        displayName: newStaffName.trim(),
+        email: cleanEmail,
+        password: cleanPw,
         position: newStaffPosition,
         branch: newStaffBranch,
+        role: newStaffRole,
+        status: 'approved',
+        ndaSignature: 'I AGREE',
         preserveCurrentSession: true,
       });
-      const updated = await updateAccountApprovalStatus(created, 'approved', newStaffRole);
-      setAccounts(updated);
+      const latest = getLocalPortalAccountsFast();
+      setAccounts(latest);
+      if (onAccountsChanged) {
+        onAccountsChanged(
+          latest.filter((a) => !isMasterAccountUser(a) && a.status === 'pending').length
+        );
+      }
+      setSavedProfileMessage(
+        `Pre-Approved Account ready for instant login: ${cleanEmail} (Password: ${cleanPw})`
+      );
+      setTimeout(() => setSavedProfileMessage(null), 6000);
       setNewStaffName('');
       setNewStaffEmail('');
       setShowAddStaffForm(false);
     } catch (err: any) {
       setUploadError(err.message || 'Could not create staff account.');
+    } finally {
+      setCreatingStaff(false);
     }
+  };
+
+  const provisionInvitedAccountIfNeeded = async (): Promise<PortalUser | null> => {
+    const cleanEmail = inviteEmail.trim().toLowerCase();
+    if (!cleanEmail) {
+      setUploadError('Please enter the Recipient Email Address to send the registration invite.');
+      return null;
+    }
+    const cleanName = inviteName.trim() || cleanEmail.split('@')[0];
+    const cleanPw = (invitePassword || 'Staff2026!').trim();
+    const desiredStatus = inviteAutoApprove ? 'approved' : 'pending';
+
+    setIsSendingInvite(true);
+    setUploadError(null);
+    try {
+      const created = await registerStaffAccount({
+        displayName: cleanName,
+        email: cleanEmail,
+        password: cleanPw,
+        position: invitePosition,
+        branch: inviteBranch,
+        role: inviteRole,
+        status: desiredStatus,
+        ndaSignature: 'I AGREE',
+        preserveCurrentSession: true,
+      });
+      const latest = getLocalPortalAccountsFast();
+      setAccounts(latest);
+      if (onAccountsChanged) {
+        onAccountsChanged(
+          latest.filter((a) => !isMasterAccountUser(a) && a.status === 'pending').length
+        );
+      }
+      return created;
+    } catch (err: any) {
+      setUploadError(err.message || 'Failed to provision invited account.');
+      return null;
+    } finally {
+      setIsSendingInvite(false);
+    }
+  };
+
+  const handleSendInviteViaGmail = async () => {
+    const cleanEmail = inviteEmail.trim().toLowerCase();
+    if (!cleanEmail) {
+      setUploadError('Please enter a Recipient Email Address first.');
+      return;
+    }
+    const finalMessage =
+      inviteBody.trim() ||
+      generateDefaultInviteMessage(
+        inviteName,
+        cleanEmail,
+        invitePassword,
+        inviteBranch,
+        invitePosition,
+        inviteAutoApprove
+      );
+    const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(
+      cleanEmail
+    )}&su=${encodeURIComponent(inviteSubject.trim())}&body=${encodeURIComponent(finalMessage)}`;
+
+    // Open Gmail Web Compose via anchor click
+    const a = document.createElement('a');
+    a.href = gmailUrl;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+
+    await provisionInvitedAccountIfNeeded();
+    setInviteStatusBanner(
+      `Opened Gmail Compose for ${cleanEmail} & ${
+        inviteAutoApprove ? 'Pre-Approved account for instant login' : 'queued registration invite'
+      } (Password: ${(invitePassword || 'Staff2026!').trim()}).`
+    );
+    setTimeout(() => setInviteStatusBanner(null), 7000);
+  };
+
+  const handleSendInviteViaMailto = async () => {
+    const cleanEmail = inviteEmail.trim().toLowerCase();
+    if (!cleanEmail) {
+      setUploadError('Please enter a Recipient Email Address first.');
+      return;
+    }
+    const finalMessage =
+      inviteBody.trim() ||
+      generateDefaultInviteMessage(
+        inviteName,
+        cleanEmail,
+        invitePassword,
+        inviteBranch,
+        invitePosition,
+        inviteAutoApprove
+      );
+    const mailtoUrl = `mailto:${encodeURIComponent(cleanEmail)}?subject=${encodeURIComponent(
+      inviteSubject.trim()
+    )}&body=${encodeURIComponent(finalMessage)}`;
+
+    await provisionInvitedAccountIfNeeded();
+    window.location.href = mailtoUrl;
+    setInviteStatusBanner(
+      `Launched email client for ${cleanEmail} & ${
+        inviteAutoApprove ? 'Pre-Approved account for instant login' : 'queued registration invite'
+      }.`
+    );
+    setTimeout(() => setInviteStatusBanner(null), 7000);
+  };
+
+  const handleCopyInviteAndPreApprove = async () => {
+    const cleanEmail = inviteEmail.trim().toLowerCase();
+    if (!cleanEmail) {
+      setUploadError('Please enter a Recipient Email Address first.');
+      return;
+    }
+    const finalMessage =
+      inviteBody.trim() ||
+      generateDefaultInviteMessage(
+        inviteName,
+        cleanEmail,
+        invitePassword,
+        inviteBranch,
+        invitePosition,
+        inviteAutoApprove
+      );
+    const fullClipboardText = `Subject: ${inviteSubject.trim()}\nTo: ${cleanEmail}\n\n${finalMessage}`;
+    navigator.clipboard?.writeText(fullClipboardText).catch(() => {});
+    handleCopy(fullClipboardText, 'invite-full-msg');
+
+    await provisionInvitedAccountIfNeeded();
+    setInviteStatusBanner(
+      `Copied full invitation message & registration link for ${cleanEmail} and ${
+        inviteAutoApprove
+          ? `PRE-APPROVED account for immediate login (Password: ${(invitePassword || 'Staff2026!').trim()})!`
+          : 'saved pending invite!'
+      }`
+    );
+    setTimeout(() => setInviteStatusBanner(null), 7000);
+  };
+
+  const handleLoadAccountIntoInviteComposer = (acc: PortalUser) => {
+    setActiveSection('approvals');
+    setShowEmailInviteComposer(true);
+    setInviteName(acc.displayName || '');
+    setInviteEmail(acc.email || '');
+    setInviteBranch(acc.branch || branchList[0]);
+    setInvitePosition(acc.position || positionList[0]);
+    setInviteRole(acc.role || 'staff');
+    setInviteAutoApprove(true);
+    setInviteCustomBodyEdited(false);
   };
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -575,37 +791,37 @@ export const MasterAdminHubView: React.FC<MasterAdminHubViewProps> = ({
   return (
     <div className="space-y-4 pb-12">
       {/* Top Master Banner */}
-      <div className="bg-gradient-to-br from-amber-950/90 via-slate-900 to-red-950/90 border border-amber-500/50 rounded-3xl p-4 sm:p-5 shadow-xl space-y-4">
+      <div className="bg-gradient-to-br from-amber-50 via-white to-red-50 dark:from-amber-950/90 dark:via-slate-900 dark:to-red-950/90 border border-amber-200 dark:border-amber-500/50 rounded-3xl p-4 sm:p-5 shadow-sm dark:shadow-xl space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="space-y-1">
-            <div className="text-xs font-mono font-bold text-amber-300 flex items-center gap-1.5">
-              <KeyRound className="w-3.5 h-3.5 text-amber-400" />
+            <div className="text-xs font-mono font-bold text-amber-700 dark:text-amber-300 flex items-center gap-1.5">
+              <KeyRound className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
               <span>MASTER ACCOUNT CONTROL CENTER · {currentUser.email}</span>
             </div>
-            <h2 className="text-lg sm:text-xl font-black text-white tracking-tight">
-              Master Account Approval, Certificate Verification &amp; AI/Game Studio
+            <h2 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white tracking-tight">
+              Master Account Approval, Exam Readiness &amp; AI/Game Studio
             </h2>
-            <p className="text-xs text-slate-300 max-w-2xl leading-relaxed">
-              Verify staff training certificates by Serial Code or Name, approve staff account registrations, edit locked certificate identities, and upload SOPs, Policies, Guides, and Station Checklists.
+            <p className="text-xs text-slate-600 dark:text-slate-300 max-w-2xl leading-relaxed">
+              Track staff who completed the 50-Question All-SOP Review Quiz and are Ready for Certification Exam from Head Office, approve staff account registrations, edit staff profiles, and upload SOPs, Policies, Guides, and Station Checklists.
             </p>
           </div>
 
           <div className="flex items-center gap-2 self-start sm:self-center flex-wrap">
-            <div className="px-3 py-2 rounded-xl bg-slate-950/90 border border-amber-500/40 text-center">
-              <span className="text-[10px] text-slate-400 block font-semibold">Pending Accounts</span>
-              <span className="text-base font-mono font-black text-amber-400 tabular-nums">
+            <div className="px-3 py-2 rounded-xl bg-white/90 dark:bg-slate-950/90 border border-amber-300 dark:border-amber-500/40 text-center">
+              <span className="text-[10px] text-slate-500 dark:text-slate-400 block font-semibold">Pending Accounts</span>
+              <span className="text-base font-mono font-black text-amber-600 dark:text-amber-400 tabular-nums">
                 {pendingAccountsCount}
               </span>
             </div>
-            <div className="px-3 py-2 rounded-xl bg-slate-950/90 border border-emerald-500/40 text-center">
-              <span className="text-[10px] text-slate-400 block font-semibold">Verified Certs</span>
-              <span className="text-base font-mono font-black text-emerald-400 tabular-nums">
-                {verifiedCertificatesCount}
+            <div className="px-3 py-2 rounded-xl bg-white/90 dark:bg-slate-950/90 border border-emerald-300 dark:border-emerald-500/40 text-center">
+              <span className="text-[10px] text-slate-500 dark:text-slate-400 block font-semibold">Ready for Exam</span>
+              <span className="text-base font-mono font-black text-emerald-600 dark:text-emerald-400 tabular-nums">
+                {readyForExamCount}
               </span>
             </div>
-            <div className="px-3 py-2 rounded-xl bg-slate-950/90 border border-slate-700 text-center">
-              <span className="text-[10px] text-slate-400 block font-semibold">Uploaded Docs</span>
-              <span className="text-base font-mono font-black text-white tabular-nums">
+            <div className="px-3 py-2 rounded-xl bg-white/90 dark:bg-slate-950/90 border border-slate-200 dark:border-slate-700 text-center">
+              <span className="text-[10px] text-slate-500 dark:text-slate-400 block font-semibold">Uploaded Docs</span>
+              <span className="text-base font-mono font-black text-slate-900 dark:text-white tabular-nums">
                 {customDocs.length}
               </span>
             </div>
@@ -618,25 +834,25 @@ export const MasterAdminHubView: React.FC<MasterAdminHubViewProps> = ({
         />
 
         {/* Navigation Switcher inside Master Hub */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 pt-2 border-t border-slate-800/80">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 pt-2 border-t border-slate-200 dark:border-slate-800/80">
           <button
-            onClick={() => setActiveSection('certificates')}
-            className={`py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
-              activeSection === 'certificates'
+            onClick={() => setActiveSection('readiness')}
+            className={`py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
+              activeSection === 'readiness'
                 ? 'bg-amber-500 text-slate-950 shadow-md'
-                : 'bg-slate-950/80 text-slate-300 hover:text-white border border-slate-800'
+                : 'bg-white/90 dark:bg-slate-950/80 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-800'
             }`}
           >
-            <Award className="w-4 h-4 shrink-0" />
-            <span>1. Verify Certificates ({certificates.length})</span>
+            <ClipboardCheck className="w-4 h-4 shrink-0" />
+            <span>1. Exam Readiness ({readyForExamCount} Ready)</span>
           </button>
 
           <button
             onClick={() => setActiveSection('approvals')}
-            className={`py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+            className={`py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
               activeSection === 'approvals'
                 ? 'bg-amber-500 text-slate-950 shadow-md'
-                : 'bg-slate-950/80 text-slate-300 hover:text-white border border-slate-800'
+                : 'bg-white/90 dark:bg-slate-950/80 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-800'
             }`}
           >
             <UserCheck className="w-4 h-4 shrink-0" />
@@ -645,10 +861,10 @@ export const MasterAdminHubView: React.FC<MasterAdminHubViewProps> = ({
 
           <button
             onClick={() => setActiveSection('uploader')}
-            className={`py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+            className={`py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
               activeSection === 'uploader'
                 ? 'bg-amber-500 text-slate-950 shadow-md'
-                : 'bg-slate-950/80 text-slate-300 hover:text-white border border-slate-800'
+                : 'bg-white/90 dark:bg-slate-950/80 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-800'
             }`}
           >
             <Upload className="w-4 h-4 shrink-0" />
@@ -657,10 +873,10 @@ export const MasterAdminHubView: React.FC<MasterAdminHubViewProps> = ({
 
           <button
             onClick={() => setActiveSection('credentials')}
-            className={`py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+            className={`py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
               activeSection === 'credentials'
                 ? 'bg-amber-500 text-slate-950 shadow-md'
-                : 'bg-slate-950/80 text-slate-300 hover:text-white border border-slate-800'
+                : 'bg-white/90 dark:bg-slate-950/80 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-800'
             }`}
           >
             <KeyRound className="w-4 h-4 shrink-0" />
@@ -670,391 +886,209 @@ export const MasterAdminHubView: React.FC<MasterAdminHubViewProps> = ({
       </div>
 
       {/* =====================================================================
-          SECTION 0: MASTER HUB CERTIFICATE VERIFICATION & SINGLE-CERT REGISTRY
+          SECTION 0: HEAD OFFICE CERTIFICATION EXAM READINESS TRACKER
          ===================================================================== */}
-      {activeSection === 'certificates' && (
-        <div className="space-y-4">
-          {/* Certificate Serial / Staff Name Instant Verification Card */}
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-800">
-              <div>
-                <h3 className="text-sm sm:text-base font-bold text-white flex items-center gap-2">
-                  <ShieldCheck className="w-4 h-4 text-emerald-400" />
-                  <span>Master Hub Official Certificate Verification Tool</span>
-                </h3>
-                <p className="text-xs text-slate-400">
-                  Enter any Certificate Serial Code (e.g. <code className="text-amber-300">IKG-LD-2026-...</code>), Employee Name, or Email to verify authenticity. Strictly one official certificate is maintained per staff member.
-                </p>
+      {activeSection === 'readiness' && (() => {
+        const qLower = readinessSearchQuery.trim().toLowerCase();
+        const filteredReadiness = accounts.filter((acc) => {
+          const isReady = acc.examReadinessStatus === 'ready_for_head_office_exam';
+          if (readinessFilter === 'ready' && !isReady) return false;
+          if (readinessFilter === 'pending' && isReady) return false;
+          if (!qLower) return true;
+          return (
+            acc.displayName.toLowerCase().includes(qLower) ||
+            acc.email.toLowerCase().includes(qLower) ||
+            acc.branch.toLowerCase().includes(qLower) ||
+            acc.position.toLowerCase().includes(qLower)
+          );
+        });
+
+        return (
+          <div className="space-y-4">
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4 shadow-sm">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-200 dark:border-slate-800">
+                <div>
+                  <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                    <GraduationCap className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                    <span>Head Office Certification Exam Readiness Roster</span>
+                  </h3>
+                  <p className="text-xs text-slate-600 dark:text-slate-400">
+                    Staff members who complete the 50-Question All-SOP Review Quiz automatically advance to{' '}
+                    <span className="text-emerald-700 dark:text-emerald-300 font-semibold">
+                      Ready for Certification Exam from Head Office
+                    </span>.
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={loadAccounts}
+                  className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-transparent text-xs font-bold flex items-center gap-1.5 self-start sm:self-center cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${loadingAccounts ? 'animate-spin' : ''}`} />
+                  <span>Refresh Status</span>
+                </button>
               </div>
 
-              <button
-                type="button"
-                onClick={loadCertificates}
-                className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold flex items-center gap-1.5 self-start sm:self-center cursor-pointer"
-              >
-                <RefreshCw className={`w-3.5 h-3.5 ${loadingCertificates ? 'animate-spin' : ''}`} />
-                <span>Refresh Registry</span>
-              </button>
-            </div>
+              {readinessNotice && (
+                <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/80 border border-emerald-300 dark:border-emerald-500/60 text-xs font-bold text-emerald-800 dark:text-emerald-200 flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                  <span>{readinessNotice}</span>
+                </div>
+              )}
 
-            {certStatusMessage && (
-              <div className="p-3 rounded-xl bg-emerald-950/80 border border-emerald-500/60 text-xs font-bold text-emerald-200 flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                <span>{certStatusMessage}</span>
-              </div>
-            )}
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                <div className="relative flex-1">
+                  <Search className="w-4 h-4 text-amber-600 dark:text-amber-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={readinessSearchQuery}
+                    onChange={(e) => setReadinessSearchQuery(e.target.value)}
+                    placeholder="Filter by Staff Name, Email, Position, or Branch..."
+                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 focus:border-amber-500 rounded-xl pl-10 pr-9 py-2.5 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none"
+                  />
+                  {readinessSearchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setReadinessSearchQuery('')}
+                      className="p-1 rounded-full hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white absolute right-2.5 top-1/2 -translate-y-1/2 cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
 
-            {/* Search & Verify Input Form */}
-            <form
-              onSubmit={(e) => handleVerifyCertificateQuery(e)}
-              className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5"
-            >
-              <div className="relative flex-1">
-                <Search className="w-4 h-4 text-amber-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  type="text"
-                  value={certSearchQuery}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    setCertSearchQuery(val);
-                    if (!val.trim()) {
-                      setCertLookupAttempted(false);
-                      setVerifiedLookupResult(null);
-                      return;
-                    }
-                    const cleaned = extractCleanCertQuery(val);
-                    const liveMatch = findMatchingCertificateInList(
-                      cleaned,
-                      certificates,
-                      accounts
-                    );
-                    if (liveMatch && cleaned.length >= 3) {
-                      setVerifiedLookupResult(liveMatch);
-                      setCertLookupAttempted(true);
-                      if (/^IKG-LD-/i.test(cleaned)) {
-                        handleVerifyCertificateQuery(undefined, cleaned);
-                      }
-                    } else if (/^IKG-LD-\d{4}-[A-Z0-9]{6,}/i.test(cleaned)) {
-                      handleVerifyCertificateQuery(undefined, cleaned);
-                    } else {
-                      setCertLookupAttempted(false);
-                      setVerifiedLookupResult(null);
-                    }
-                  }}
-                  placeholder="Enter Certificate Serial (e.g. IKG-LD-2026-...), Staff Name, or Email..."
-                  className="w-full bg-slate-950 border border-slate-800 focus:border-amber-500 rounded-xl pl-10 pr-9 py-2.5 text-xs font-mono text-white placeholder:text-slate-500 focus:outline-none"
-                />
-                {certSearchQuery && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCertSearchQuery('');
-                      setCertLookupAttempted(false);
-                      setVerifiedLookupResult(null);
-                    }}
-                    className="p-1 rounded-full hover:bg-slate-800 text-slate-400 hover:text-white absolute right-2.5 top-1/2 -translate-y-1/2 cursor-pointer"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                )}
-              </div>
-
-              <button
-                type="submit"
-                disabled={isVerifyingCert}
-                className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-emerald-500 hover:from-amber-400 hover:to-emerald-400 disabled:opacity-60 text-slate-950 font-black text-xs flex items-center justify-center gap-1.5 shadow-md cursor-pointer shrink-0"
-              >
-                <ShieldCheck className="w-4 h-4" />
-                <span>{isVerifyingCert ? 'Verifying Code...' : 'Verify Certificate'}</span>
-              </button>
-            </form>
-
-            {/* Quick-Verify Serial Chips */}
-            {certificates.length > 0 && (
-              <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
-                <span className="text-slate-400 font-semibold">Quick Verify Issued Serials:</span>
-                {certificates.slice(0, 5).map((c) => (
-                  <button
-                    key={`quick-${c.id}`}
-                    type="button"
-                    onClick={() => {
-                      setCertSearchQuery(c.serialCode);
-                      handleVerifyCertificateQuery(undefined, c.serialCode);
-                    }}
-                    className="px-2 py-0.5 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-800 hover:border-amber-500/50 text-amber-300 font-mono font-bold text-[10px] cursor-pointer"
-                  >
-                    {c.serialCode} ({c.staffName})
-                  </button>
-                ))}
-              </div>
-            )}
-
-            {/* Instant Verification Lookup Result Card */}
-            {certLookupAttempted && (
-              <div className="pt-1">
-                {verifiedLookupResult ? (
-                  <div
-                    className={`p-4 rounded-2xl border-2 space-y-3 ${
-                      verifiedLookupResult.status === 'verified'
-                        ? 'bg-emerald-950/30 border-emerald-500/70'
-                        : 'bg-red-950/30 border-red-500/70'
-                    }`}
-                  >
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                      <div className="flex items-center gap-2.5">
-                        <div
-                          className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border ${
-                            verifiedLookupResult.status === 'verified'
-                              ? 'bg-emerald-500/20 border-emerald-400 text-emerald-300'
-                              : 'bg-red-500/20 border-red-400 text-red-300'
-                          }`}
-                        >
-                          <Award className="w-5 h-5" />
-                        </div>
-                        <div>
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span
-                              className={`px-2 py-0.5 rounded-md text-[10px] font-mono font-black uppercase ${
-                                verifiedLookupResult.status === 'verified'
-                                  ? 'bg-emerald-500 text-slate-950'
-                                  : 'bg-red-600 text-white'
-                              }`}
-                            >
-                              {verifiedLookupResult.status === 'verified'
-                                ? '✓ AUTHENTIC & VERIFIED BY MASTER HUB'
-                                : '✕ CERTIFICATE REVOKED'}
-                            </span>
-                            <span className="font-mono text-xs font-black text-amber-300">
-                              Serial: {verifiedLookupResult.serialCode}
-                            </span>
-                          </div>
-                          <h4 className="text-sm sm:text-base font-black text-white mt-0.5">
-                            {verifiedLookupResult.staffName} — {verifiedLookupResult.staffPosition}
-                          </h4>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <button
-                          type="button"
-                          onClick={() => setPreviewCert(verifiedLookupResult)}
-                          className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs flex items-center gap-1.5 cursor-pointer"
-                        >
-                          <Eye className="w-3.5 h-3.5" />
-                          <span>Preview Single Certificate</span>
-                        </button>
-                        {verifiedLookupResult.status === 'verified' ? (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleToggleCertificateStatus(verifiedLookupResult, 'revoked')
-                            }
-                            className="px-3 py-1.5 rounded-xl bg-red-950 hover:bg-red-900 text-red-200 border border-red-800 text-xs font-bold cursor-pointer"
-                          >
-                            Revoke Certificate
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleToggleCertificateStatus(verifiedLookupResult, 'verified')
-                            }
-                            className="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black cursor-pointer"
-                          >
-                            Re-Verify Certificate
-                          </button>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5 pt-2 border-t border-slate-800/80 text-xs">
-                      <div className="p-2.5 rounded-xl bg-slate-950/90 border border-slate-800">
-                        <span className="text-[10px] text-slate-400 block">Staff Email / ID</span>
-                        <span className="font-mono font-bold text-slate-200 truncate block">
-                          {verifiedLookupResult.staffEmail}
-                        </span>
-                      </div>
-                      <div className="p-2.5 rounded-xl bg-slate-950/90 border border-slate-800">
-                        <span className="text-[10px] text-slate-400 block">Branch Location</span>
-                        <span className="font-semibold text-slate-200 truncate block">
-                          {verifiedLookupResult.staffBranch}
-                        </span>
-                      </div>
-                      <div className="p-2.5 rounded-xl bg-slate-950/90 border border-slate-800">
-                        <span className="text-[10px] text-slate-400 block">Verified Score</span>
-                        <span className="font-bold text-emerald-400">
-                          {verifiedLookupResult.score}/{verifiedLookupResult.totalQuestions} (
-                          {verifiedLookupResult.percentage}%) • Passed
-                        </span>
-                      </div>
-                      <div className="p-2.5 rounded-xl bg-slate-950/90 border border-slate-800">
-                        <span className="text-[10px] text-slate-400 block">Date Issued</span>
-                        <span className="font-mono text-slate-200">
-                          {new Date(verifiedLookupResult.issuedAt).toLocaleDateString('en-US', {
-                            month: 'short',
-                            day: 'numeric',
-                            year: 'numeric',
-                          })}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="p-4 rounded-2xl bg-red-950/40 border border-red-700/60 flex items-center justify-between gap-3 text-xs text-red-200">
-                    <div className="flex items-center gap-2.5">
-                      <AlertCircle className="w-5 h-5 text-red-400 shrink-0" />
-                      <div>
-                        <span className="font-bold text-white block">
-                          No Matching Certificate Found for &ldquo;{certSearchQuery}&rdquo;
-                        </span>
-                        <span>
-                          Verify that the Certificate Serial Code (e.g. IKG-LD-2026-...) or Staff Name is entered accurately.
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-
-          {/* Master Hub Registry Table of All Issued Single Certificates */}
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div>
-                <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                  <Award className="w-4 h-4 text-amber-400" />
-                  <span>
-                    Official Issued Certificates Registry ({certificates.length} Staff Certified — 1 Certificate Per Staff)
-                  </span>
-                </h3>
-                <p className="text-xs text-slate-400">
-                  Every staff member is strictly limited to one (1) official verifiable certificate locked to their approved Sign-In Name &amp; Position.
-                </p>
-              </div>
-              <span className="text-[11px] font-mono text-emerald-400 font-bold">
-                {verifiedCertificatesCount} Verified · {certificates.length - verifiedCertificatesCount} Revoked
-              </span>
-            </div>
-
-            <div className="overflow-x-auto rounded-2xl border border-slate-800 bg-slate-950">
-              <table className="w-full text-left border-collapse text-xs">
-                <thead>
-                  <tr className="border-b border-slate-800 bg-slate-900/80 text-[10px] font-mono uppercase text-slate-400">
-                    <th className="py-2.5 px-3">Verification Serial</th>
-                    <th className="py-2.5 px-3">Staff Name &amp; Email</th>
-                    <th className="py-2.5 px-3">Locked Position &amp; Branch</th>
-                    <th className="py-2.5 px-3">Score</th>
-                    <th className="py-2.5 px-3">Date Issued</th>
-                    <th className="py-2.5 px-3">Status</th>
-                    <th className="py-2.5 px-3">Master Verification Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-800/70">
-                  {certificates.map((cert) => (
-                    <tr key={cert.id} className="hover:bg-slate-900/40">
-                      <td className="py-2.5 px-3 whitespace-nowrap">
-                        <div className="flex items-center gap-1.5">
-                          <span className="font-mono font-black text-amber-300">
-                            {cert.serialCode}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => handleCopy(cert.serialCode, `cert-${cert.id}`)}
-                            className="p-1 rounded bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-white cursor-pointer"
-                            title="Copy Serial Code"
-                          >
-                            {copiedKey === `cert-${cert.id}` ? (
-                              <Check className="w-3 h-3 text-emerald-400" />
-                            ) : (
-                              <Copy className="w-3 h-3" />
-                            )}
-                          </button>
-                        </div>
-                      </td>
-                      <td className="py-2.5 px-3 font-bold text-white whitespace-nowrap">
-                        {cert.staffName}
-                        <span className="block text-[10px] font-mono font-normal text-slate-400">
-                          {cert.staffEmail}
-                        </span>
-                      </td>
-                      <td className="py-2.5 px-3 text-slate-300">
-                        <span className="font-semibold text-amber-300">{cert.staffPosition}</span>
-                        <span className="block text-[10px] text-slate-400">{cert.staffBranch}</span>
-                      </td>
-                      <td className="py-2.5 px-3 whitespace-nowrap font-mono font-bold text-emerald-400">
-                        {cert.score}/{cert.totalQuestions} ({cert.percentage}%)
-                      </td>
-                      <td className="py-2.5 px-3 whitespace-nowrap font-mono text-[11px] text-slate-400">
-                        {new Date(cert.issuedAt).toLocaleDateString('en-US', {
-                          month: 'short',
-                          day: 'numeric',
-                          year: 'numeric',
-                        })}
-                      </td>
-                      <td className="py-2.5 px-3 whitespace-nowrap">
-                        {cert.status === 'verified' ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-950 text-emerald-300 border border-emerald-700/60 font-bold text-[10px]">
-                            <CheckCircle2 className="w-3 h-3 text-emerald-400" />
-                            <span>VERIFIED</span>
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-red-950 text-red-300 border border-red-700/60 font-bold text-[10px]">
-                            <AlertCircle className="w-3 h-3 text-red-400" />
-                            <span>REVOKED</span>
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-2.5 px-3 whitespace-nowrap">
-                        <div className="flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setCertSearchQuery(cert.serialCode);
-                              handleVerifyCertificateQuery(undefined, cert.serialCode);
-                            }}
-                            className="px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-emerald-300 border border-emerald-700/50 text-[10px] font-bold flex items-center gap-1 cursor-pointer"
-                          >
-                            <ShieldCheck className="w-3 h-3" />
-                            <span>Verify</span>
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => setPreviewCert(cert)}
-                            className="px-2 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 text-[10px] font-bold flex items-center gap-1 cursor-pointer"
-                          >
-                            <Eye className="w-3 h-3" />
-                            <span>View Cert</span>
-                          </button>
-
-                          {cert.status === 'verified' ? (
-                            <button
-                              type="button"
-                              onClick={() => handleToggleCertificateStatus(cert, 'revoked')}
-                              className="px-2 py-1 rounded-lg bg-red-950/70 hover:bg-red-900 text-red-200 border border-red-800/50 text-[10px] font-semibold cursor-pointer"
-                            >
-                              Revoke
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => handleToggleCertificateStatus(cert, 'verified')}
-                              className="px-2 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-[10px] font-black cursor-pointer"
-                            >
-                              Restore
-                            </button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  {(
+                    [
+                      { id: 'all', label: `All (${accounts.length})` },
+                      { id: 'ready', label: `Ready for Exam (${readyForExamCount})` },
+                      {
+                        id: 'pending',
+                        label: `Pending Review (${accounts.length - readyForExamCount})`,
+                      },
+                    ] as const
+                  ).map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => setReadinessFilter(f.id)}
+                      className={`px-3 py-2 rounded-xl text-xs font-bold cursor-pointer whitespace-nowrap shrink-0 ${
+                        readinessFilter === f.id
+                          ? 'bg-emerald-600 dark:bg-emerald-500 text-white dark:text-slate-950'
+                          : 'bg-slate-100 dark:bg-slate-950 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:text-slate-900 dark:hover:text-white'
+                      }`}
+                    >
+                      {f.label}
+                    </button>
                   ))}
-                </tbody>
-              </table>
+                </div>
+              </div>
+
+              <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/80 text-[10px] font-mono uppercase text-slate-500 dark:text-slate-400">
+                      <th className="py-2.5 px-3">Staff Member</th>
+                      <th className="py-2.5 px-3">Position &amp; Branch</th>
+                      <th className="py-2.5 px-3">50-Q Review Score</th>
+                      <th className="py-2.5 px-3">Head Office Exam Status</th>
+                      <th className="py-2.5 px-3">Completed Date</th>
+                      <th className="py-2.5 px-3">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200 dark:divide-slate-800/70">
+                    {filteredReadiness.length === 0 ? (
+                      <tr>
+                        <td colSpan={6} className="py-6 px-4 text-center text-slate-500 dark:text-slate-400">
+                          No staff accounts match this filter.
+                        </td>
+                      </tr>
+                    ) : (
+                      filteredReadiness.map((acc) => {
+                        const isReady = acc.examReadinessStatus === 'ready_for_head_office_exam';
+                        return (
+                          <tr key={`ready-${acc.uid}`} className="hover:bg-slate-50 dark:hover:bg-slate-900/40">
+                            <td className="py-2.5 px-3 font-bold text-slate-900 dark:text-white whitespace-nowrap">
+                              {acc.displayName}
+                              <span className="block text-[10px] font-mono font-normal text-slate-500 dark:text-slate-400">
+                                {acc.email}
+                              </span>
+                            </td>
+                            <td className="py-2.5 px-3 text-slate-700 dark:text-slate-300">
+                              <span className="font-semibold text-amber-700 dark:text-amber-300">{acc.position}</span>
+                              <span className="block text-[10px] text-slate-500 dark:text-slate-400">{acc.branch}</span>
+                            </td>
+                            <td className="py-2.5 px-3 whitespace-nowrap font-mono font-bold tabular-nums">
+                              {isReady && typeof acc.reviewQuizScore === 'number' ? (
+                                <span className="text-emerald-700 dark:text-emerald-400">
+                                  {acc.reviewQuizScore}/{acc.reviewQuizTotal || 50} (
+                                  {acc.reviewQuizPercentage ??
+                                    Math.round(
+                                      (acc.reviewQuizScore / (acc.reviewQuizTotal || 50)) * 100
+                                    )}
+                                  %)
+                                </span>
+                              ) : (
+                                <span className="text-slate-400 dark:text-slate-500">—</span>
+                              )}
+                            </td>
+                            <td className="py-2.5 px-3 whitespace-nowrap">
+                              {isReady ? (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-700/60 font-bold text-[10px]">
+                                  <CheckCircle2 className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                                  <span>Ready for Certification Exam from Head Office</span>
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700 font-semibold text-[10px]">
+                                  <Clock className="w-3 h-3 text-amber-600 dark:text-amber-400 shrink-0" />
+                                  <span>Pending 50-Q Review Quiz</span>
+                                </span>
+                              )}
+                            </td>
+                            <td className="py-2.5 px-3 whitespace-nowrap font-mono text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                              {isReady && acc.reviewQuizCompletedAt
+                                ? new Date(acc.reviewQuizCompletedAt).toLocaleDateString('en-US', {
+                                    month: 'short',
+                                    day: 'numeric',
+                                    year: 'numeric',
+                                  })
+                                : '—'}
+                            </td>
+                            <td className="py-2.5 px-3 whitespace-nowrap">
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => handleLoadAccountIntoInviteComposer(acc)}
+                                  className="px-2 py-1 rounded-lg bg-emerald-50 dark:bg-slate-900 hover:bg-emerald-100 dark:hover:bg-slate-800 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-700/50 text-[10px] font-bold flex items-center gap-1 cursor-pointer"
+                                >
+                                  <Mail className="w-3 h-3" />
+                                  <span>Invite</span>
+                                </button>
+                                {isReady && (
+                                  <button
+                                    type="button"
+                                    disabled={resettingUid === acc.uid}
+                                    onClick={() => handleResetStaffReadiness(acc)}
+                                    className="px-2 py-1 rounded-lg bg-amber-50 dark:bg-slate-900 hover:bg-amber-100 dark:hover:bg-slate-800 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-700/50 text-[10px] font-bold flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                                  >
+                                    <RotateCcw className="w-3 h-3" />
+                                    <span>Reset Quiz</span>
+                                  </button>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* =====================================================================
           SECTION 1: UPLOAD SOPs, POLICIES, GUIDES & STATION CHECKLISTS
@@ -1062,13 +1096,13 @@ export const MasterAdminHubView: React.FC<MasterAdminHubViewProps> = ({
       {activeSection === 'uploader' && (
         <div className="space-y-4">
           {/* Quick-Load Sample Templates Bar */}
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-2.5">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-2.5 shadow-sm">
             <div className="flex items-center justify-between flex-wrap gap-2">
-              <span className="text-xs font-bold text-white flex items-center gap-1.5">
-                <Sparkles className="w-4 h-4 text-amber-400" />
+              <span className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                <Sparkles className="w-4 h-4 text-amber-600 dark:text-amber-400" />
                 <span>Quick-Load Sample Upload Templates (Click to pre-fill & test instant AI + Game integration)</span>
               </span>
-              <span className="text-[11px] text-slate-400">
+              <span className="text-[11px] text-slate-500 dark:text-slate-400">
                 Or upload your own file / paste text below
               </span>
             </div>
@@ -1078,31 +1112,31 @@ export const MasterAdminHubView: React.FC<MasterAdminHubViewProps> = ({
                   key={tpl.code}
                   type="button"
                   onClick={() => handleLoadSampleTemplate(tpl)}
-                  className="text-left p-2.5 rounded-xl bg-slate-950 hover:bg-slate-800/90 border border-slate-800 hover:border-amber-500/50 transition-colors flex items-center justify-between gap-2 cursor-pointer"
+                  className="text-left p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 hover:bg-amber-50 dark:hover:bg-slate-800/90 border border-slate-200 dark:border-slate-800 hover:border-amber-400 dark:hover:border-amber-500/50 transition-colors flex items-center justify-between gap-2 cursor-pointer"
                 >
                   <div className="min-w-0">
-                    <span className="text-[10px] font-mono font-bold text-amber-400 block">
+                    <span className="text-[10px] font-mono font-bold text-amber-700 dark:text-amber-400 block">
                       {tpl.code} · {tpl.docType.toUpperCase()}
                     </span>
-                    <span className="text-xs font-semibold text-slate-200 truncate block">
+                    <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate block">
                       {tpl.title}
                     </span>
                   </div>
-                  <Plus className="w-4 h-4 text-amber-400 shrink-0" />
+                  <Plus className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
                 </button>
               ))}
             </div>
           </div>
 
           {/* Main Upload Form Card */}
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-800">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4 shadow-sm">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-200 dark:border-slate-800">
               <div>
-                <h3 className="text-sm sm:text-base font-bold text-white flex items-center gap-2">
-                  <FolderUp className="w-4 h-4 text-amber-400" />
+                <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <FolderUp className="w-4 h-4 text-amber-600 dark:text-amber-400" />
                   <span>Upload New SOP, Policy, Guide, or Station Checklist</span>
                 </h3>
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-slate-600 dark:text-slate-400">
                   Automatically generates structured sections, AI knowledge grounding, Station Simulator roleplay stages, and 8-Bit Hazard Game spots.
                 </p>
               </div>
@@ -1118,7 +1152,7 @@ export const MasterAdminHubView: React.FC<MasterAdminHubViewProps> = ({
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-amber-300 flex items-center gap-1.5 cursor-pointer"
+                  className="px-3.5 py-2 rounded-xl bg-amber-50 dark:bg-slate-800 hover:bg-amber-100 dark:hover:bg-slate-700 border border-amber-300 dark:border-slate-700 text-xs font-bold text-amber-800 dark:text-amber-300 flex items-center gap-1.5 cursor-pointer"
                 >
                   <Upload className="w-3.5 h-3.5" />
                   <span>Choose File (.txt, .md, .csv, .pdf)</span>
@@ -1127,24 +1161,24 @@ export const MasterAdminHubView: React.FC<MasterAdminHubViewProps> = ({
             </div>
 
             {uploadError && (
-              <div className="p-3 rounded-xl bg-red-950/70 border border-red-800 text-xs text-red-200 flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />
+              <div className="p-3 rounded-xl bg-red-50 dark:bg-red-950/70 border border-red-200 dark:border-red-800 text-xs text-red-800 dark:text-red-200 flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0" />
                 <span>{uploadError}</span>
               </div>
             )}
 
             {/* Published Confirmation & Instant Launch Banner */}
             {uploadSuccessBanner && (
-              <div className="p-4 rounded-2xl bg-emerald-950/50 border border-emerald-500/60 space-y-3">
+              <div className="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-300 dark:border-emerald-500/60 space-y-3">
                 <div className="flex items-start justify-between gap-2">
                   <div className="space-y-1">
-                    <div className="flex items-center gap-1.5 text-emerald-300 font-bold text-xs sm:text-sm">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                    <div className="flex items-center gap-1.5 text-emerald-800 dark:text-emerald-300 font-bold text-xs sm:text-sm">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                       <span>
                         Published & Auto-Integrated: {uploadSuccessBanner.code} — {uploadSuccessBanner.title}
                       </span>
                     </div>
-                    <p className="text-xs text-slate-300">
+                    <p className="text-xs text-slate-700 dark:text-slate-300">
                       This {uploadSuccessBanner.type.toUpperCase()} is now live in the Compliance Library, grounded in L&D Virtual Support AI, and playable in both the Station Checklist Simulator and 8-Bit Kitchen Safety Game!
                     </p>
                   </div>
@@ -1154,9 +1188,9 @@ export const MasterAdminHubView: React.FC<MasterAdminHubViewProps> = ({
                   <button
                     type="button"
                     onClick={() => onOpenDoc(uploadSuccessBanner)}
-                    className="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white border border-slate-700 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                    className="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-900 dark:text-white border border-slate-300 dark:border-slate-700 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
                   >
-                    <BookOpen className="w-3.5 h-3.5 text-amber-400" />
+                    <BookOpen className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
                     <span>Open in Library</span>
                   </button>
 
@@ -1181,7 +1215,7 @@ export const MasterAdminHubView: React.FC<MasterAdminHubViewProps> = ({
                   <button
                     type="button"
                     onClick={() => onLaunchGameWithDoc('hazard', uploadSuccessBanner)}
-                    className="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black flex items-center gap-1.5 cursor-pointer"
+                    className="px-3 py-1.5 rounded-xl bg-emerald-600 dark:bg-emerald-500 hover:bg-emerald-500 dark:hover:bg-emerald-400 text-white dark:text-slate-950 text-xs font-black flex items-center gap-1.5 cursor-pointer"
                   >
                     <Gamepad2 className="w-3.5 h-3.5" />
                     <span>Play in 8-Bit Hazard Game</span>
@@ -1193,7 +1227,7 @@ export const MasterAdminHubView: React.FC<MasterAdminHubViewProps> = ({
             {/* Document Type & Metadata Row */}
             <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
               <div>
-                <label className="text-xs font-semibold text-slate-300 block mb-1">
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
                   Document Type
                 </label>
                 <select
@@ -1203,7 +1237,7 @@ export const MasterAdminHubView: React.FC<MasterAdminHubViewProps> = ({
                     setDocType(nextType);
                     if (nextType === 'checklist') setDocCategory('Station Checklists');
                   }}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500"
+                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-amber-500"
                 >
                   <option value="checklist">Station Checklist (JNLD-CHK)</option>
                   <option value="sop">SOP (IKQA-SOP)</option>
@@ -1213,7 +1247,7 @@ export const MasterAdminHubView: React.FC<MasterAdminHubViewProps> = ({
               </div>
 
               <div>
-                <label className="text-xs font-semibold text-slate-300 block mb-1">
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
                   Document Code
                 </label>
                 <input
@@ -1229,12 +1263,12 @@ export const MasterAdminHubView: React.FC<MasterAdminHubViewProps> = ({
                       ? 'e.g. IKQA-GDE#002'
                       : 'e.g. IKQA-SOP#013'
                   }
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-amber-500"
+                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-xl px-3 py-2 text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:border-amber-500"
                 />
               </div>
 
               <div>
-                <label className="text-xs font-semibold text-slate-300 block mb-1">
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
                   Document Title
                 </label>
                 <input
@@ -1242,18 +1276,18 @@ export const MasterAdminHubView: React.FC<MasterAdminHubViewProps> = ({
                   value={docTitle}
                   onChange={(e) => setDocTitle(e.target.value)}
                   placeholder="e.g. Server Station & Table Turnover Checklist"
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500"
+                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-amber-500"
                 />
               </div>
 
               <div>
-                <label className="text-xs font-semibold text-slate-300 block mb-1">
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
                   Department Category
                 </label>
                 <select
                   value={docCategory}
                   onChange={(e) => setDocCategory(e.target.value as DepartmentCategory)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500"
+                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-amber-500"
                 >
                   <option value="Station Checklists">Station Checklists</option>
                   <option value="Temperature & Cold Chain">Temperature & Cold Chain</option>
@@ -1269,7 +1303,7 @@ export const MasterAdminHubView: React.FC<MasterAdminHubViewProps> = ({
 
             {/* Raw Content Textarea */}
             <div>
-              <label className="text-xs font-semibold text-slate-300 block mb-1">
+              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
                 SOP / Policy / Guide / Station Checklist Content (Paste raw procedures, scripts, or rules)
               </label>
               <textarea
@@ -1277,7 +1311,7 @@ export const MasterAdminHubView: React.FC<MasterAdminHubViewProps> = ({
                 value={rawText}
                 onChange={(e) => setRawText(e.target.value)}
                 placeholder="Paste your SOP steps, Policy clauses, Guide rules, or Station Checklist tasks and scripts here..."
-                className="w-full bg-slate-950 border border-slate-800 rounded-2xl p-3 text-xs text-white placeholder:text-slate-600 focus:outline-none focus:border-amber-500 leading-relaxed"
+                className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-2xl p-3 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-600 focus:outline-none focus:border-amber-500 leading-relaxed"
               />
             </div>
 
@@ -1287,7 +1321,7 @@ export const MasterAdminHubView: React.FC<MasterAdminHubViewProps> = ({
                 type="button"
                 onClick={handleSmartStructurePreview}
                 disabled={isParsingAI || isPublishing}
-                className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-amber-300 border border-amber-500/30 font-bold text-xs flex items-center gap-2 transition-colors cursor-pointer"
+                className="px-4 py-2.5 rounded-xl bg-amber-50 dark:bg-slate-800 hover:bg-amber-100 dark:hover:bg-slate-700 disabled:opacity-50 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-500/30 font-bold text-xs flex items-center gap-2 transition-colors cursor-pointer"
               >
                 <Sparkles className={`w-4 h-4 ${isParsingAI ? 'animate-spin' : ''}`} />
                 <span>
@@ -1301,7 +1335,7 @@ export const MasterAdminHubView: React.FC<MasterAdminHubViewProps> = ({
                 type="button"
                 onClick={handlePublishDocument}
                 disabled={isPublishing || isParsingAI}
-                className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-red-600 hover:from-amber-400 hover:to-red-500 disabled:opacity-50 text-slate-950 font-black text-xs sm:text-sm flex items-center gap-2 shadow-lg transition-all cursor-pointer"
+                className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-red-600 hover:from-amber-400 hover:to-red-500 disabled:opacity-50 text-white dark:text-slate-950 font-black text-xs sm:text-sm flex items-center gap-2 shadow-lg transition-all cursor-pointer"
               >
                 <Upload className="w-4 h-4" />
                 <span>
@@ -1314,36 +1348,36 @@ export const MasterAdminHubView: React.FC<MasterAdminHubViewProps> = ({
 
             {/* AI Structured Preview Box */}
             {previewDoc && (
-              <div className="p-4 rounded-2xl bg-slate-950 border border-amber-500/40 space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-amber-300">
+              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-amber-300 dark:border-amber-500/40 space-y-3">
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <span className="text-xs font-bold text-amber-800 dark:text-amber-300">
                     AI-Structured Preview: {previewDoc.code} — {previewDoc.title}
                   </span>
-                  <span className="text-[11px] font-mono text-emerald-400">
+                  <span className="text-[11px] font-mono text-emerald-700 dark:text-emerald-400">
                     {previewDoc.sections.length} Sections · {previewDoc.quizQuestions?.length || 0} Quiz Qs ·{' '}
                     {previewDoc.customSimulationSteps?.length || 0} Game Stages
                   </span>
                 </div>
-                <p className="text-xs text-slate-300">{previewDoc.summary}</p>
+                <p className="text-xs text-slate-700 dark:text-slate-300">{previewDoc.summary}</p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                  <div className="p-2.5 rounded-xl bg-slate-900 border border-slate-800">
-                    <span className="text-[10px] font-bold text-amber-400 block mb-1">
+                  <div className="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                    <span className="text-[10px] font-bold text-amber-700 dark:text-amber-400 block mb-1">
                       KEY TAKEAWAYS (AI GROUNDING)
                     </span>
-                    <ul className="space-y-1 text-[11px] text-slate-300">
+                    <ul className="space-y-1 text-[11px] text-slate-700 dark:text-slate-300">
                       {previewDoc.keyTakeaways.slice(0, 3).map((kt, i) => (
                         <li key={i}>• {kt}</li>
                       ))}
                     </ul>
                   </div>
-                  <div className="p-2.5 rounded-xl bg-slate-900 border border-slate-800">
-                    <span className="text-[10px] font-bold text-emerald-400 block mb-1">
+                  <div className="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                    <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 block mb-1">
                       AUTO-GENERATED GAME & QUIZ INTEGRATION
                     </span>
-                    <p className="text-[11px] text-slate-300">
+                    <p className="text-[11px] text-slate-700 dark:text-slate-300">
                       • Station Sim Stage 1: {previewDoc.customSimulationSteps?.[0]?.scenarioTitle || 'Station Roleplay'}
                     </p>
-                    <p className="text-[11px] text-slate-300 mt-1">
+                    <p className="text-[11px] text-slate-700 dark:text-slate-300 mt-1">
                       • 8-Bit Hazard Spot: {previewDoc.customHazardSpots?.[0]?.hazardTitle || 'SOP Audit Check'}
                     </p>
                   </div>
@@ -1353,19 +1387,19 @@ export const MasterAdminHubView: React.FC<MasterAdminHubViewProps> = ({
           </div>
 
           {/* List of Master-Uploaded Documents */}
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3 shadow-sm">
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                <Layers className="w-4 h-4 text-amber-400" />
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <Layers className="w-4 h-4 text-amber-600 dark:text-amber-400" />
                 <span>Master-Uploaded SOPs, Policies, Guides & Checklists ({customDocs.length})</span>
               </h3>
-              <span className="text-[11px] text-emerald-400 font-semibold">
+              <span className="text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold">
                 Synced with AI & Games
               </span>
             </div>
 
             {customDocs.length === 0 ? (
-              <div className="p-6 text-center rounded-2xl bg-slate-950/60 border border-dashed border-slate-800 text-xs text-slate-400 space-y-2">
+              <div className="p-6 text-center rounded-2xl bg-slate-50 dark:bg-slate-950/60 border border-dashed border-slate-300 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400 space-y-2">
                 <p>No custom documents uploaded yet. Select a sample template above or upload a file to test instant AI and Game integration!</p>
               </div>
             ) : (
@@ -1373,41 +1407,41 @@ export const MasterAdminHubView: React.FC<MasterAdminHubViewProps> = ({
                 {customDocs.map((doc) => (
                   <div
                     key={doc.id}
-                    className="p-3.5 rounded-2xl bg-slate-950 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                   >
                     <div className="space-y-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-mono text-xs font-bold text-amber-300 bg-amber-950/60 px-2 py-0.5 rounded border border-amber-700/50">
+                        <span className="font-mono text-xs font-bold text-amber-800 dark:text-amber-300 bg-amber-100 dark:bg-amber-950/60 px-2 py-0.5 rounded border border-amber-300 dark:border-amber-700/50">
                           {doc.code}
                         </span>
-                        <span className="text-[11px] text-slate-400">
+                        <span className="text-[11px] text-slate-500 dark:text-slate-400">
                           {doc.type.toUpperCase()} · {doc.category} · {doc.sections.length} Sections
                         </span>
                       </div>
-                      <h4 className="text-sm font-bold text-white truncate">{doc.title}</h4>
-                      <p className="text-xs text-slate-400 line-clamp-1">{doc.summary}</p>
+                      <h4 className="text-sm font-bold text-slate-900 dark:text-white truncate">{doc.title}</h4>
+                      <p className="text-xs text-slate-600 dark:text-slate-400 line-clamp-1">{doc.summary}</p>
                     </div>
 
                     <div className="flex items-center gap-1.5 flex-wrap shrink-0">
                       <button
                         onClick={() => onOpenDoc(doc)}
-                        className="px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-700 text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
+                        className="px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-300 dark:border-slate-700 text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
                       >
-                        <FileText className="w-3.5 h-3.5 text-amber-400" />
+                        <FileText className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
                         <span>Read</span>
                       </button>
 
                       <button
                         onClick={() => onLaunchAIWithDoc(doc)}
-                        className="px-2.5 py-1.5 rounded-xl bg-red-950/70 hover:bg-red-900 text-red-200 border border-red-800/60 text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
+                        className="px-2.5 py-1.5 rounded-xl bg-red-50 dark:bg-red-950/70 hover:bg-red-100 dark:hover:bg-red-900 text-red-700 dark:text-red-200 border border-red-200 dark:border-red-800/60 text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
                       >
-                        <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                        <Sparkles className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
                         <span>Ask AI</span>
                       </button>
 
                       <button
                         onClick={() => onLaunchGameWithDoc('receptionist', doc)}
-                        className="px-2.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                        className="px-2.5 py-1.5 rounded-xl bg-amber-100 dark:bg-amber-500/20 hover:bg-amber-200 dark:hover:bg-amber-500/30 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-500/40 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
                       >
                         <ClipboardCheck className="w-3.5 h-3.5" />
                         <span>Sim Game</span>
@@ -1415,7 +1449,7 @@ export const MasterAdminHubView: React.FC<MasterAdminHubViewProps> = ({
 
                       <button
                         onClick={() => onLaunchGameWithDoc('hazard', doc)}
-                        className="px-2.5 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                        className="px-2.5 py-1.5 rounded-xl bg-emerald-100 dark:bg-emerald-500/20 hover:bg-emerald-200 dark:hover:bg-emerald-500/30 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-500/40 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
                       >
                         <Gamepad2 className="w-3.5 h-3.5" />
                         <span>8-Bit Game</span>
@@ -1423,7 +1457,7 @@ export const MasterAdminHubView: React.FC<MasterAdminHubViewProps> = ({
 
                       <button
                         onClick={() => handleDeleteDoc(doc)}
-                        className="p-1.5 rounded-xl bg-slate-900 hover:bg-red-950 text-slate-400 hover:text-red-300 border border-slate-800 cursor-pointer"
+                        className="p-1.5 rounded-xl bg-white dark:bg-slate-900 hover:bg-red-50 dark:hover:bg-red-950 text-slate-500 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-300 border border-slate-200 dark:border-slate-800 cursor-pointer"
                         title="Delete Uploaded Document"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -1438,34 +1472,51 @@ export const MasterAdminHubView: React.FC<MasterAdminHubViewProps> = ({
       )}
 
       {/* =====================================================================
-          SECTION 2: STAFF ACCOUNT APPROVALS & USER REGISTRY
+          SECTION 2: STAFF ACCOUNT APPROVALS, EMAIL INVITE COMPOSER & REGISTRY
          ===================================================================== */}
       {activeSection === 'approvals' && (
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-800">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4 shadow-sm">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
             <div>
-              <h3 className="text-sm sm:text-base font-bold text-white flex items-center gap-2">
-                <UserCheck className="w-4 h-4 text-amber-400" />
-                <span>Staff Account Creation Approval Queue</span>
+              <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <UserCheck className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                <span>Staff Account Approval Queue &amp; Email Registration Invite Studio</span>
               </h3>
-              <p className="text-xs text-slate-400">
-                Accounts created by staff remain locked in Pending state until approved here by the Master Account.
+              <p className="text-xs text-slate-600 dark:text-slate-400">
+                Send customizable email invitations to register, pre-approve staff accounts for instant 1-try login, or approve pending registrations.
               </p>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
+              <button
+                type="button"
+                onClick={() => setShowEmailInviteComposer((p) => !p)}
+                className={`px-3 py-1.5 rounded-xl font-black text-xs flex items-center gap-1.5 cursor-pointer border transition-colors ${
+                  showEmailInviteComposer
+                    ? 'bg-emerald-600 dark:bg-emerald-500 text-white dark:text-slate-950 border-emerald-500 dark:border-emerald-400 shadow-md'
+                    : 'bg-emerald-50 dark:bg-emerald-950/80 hover:bg-emerald-100 dark:hover:bg-emerald-900 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-500/50'
+                }`}
+              >
+                <Mail className="w-3.5 h-3.5" />
+                <span>
+                  {showEmailInviteComposer
+                    ? 'Hide Email Invite Composer'
+                    : 'Send Email Invite to Register'}
+                </span>
+              </button>
+
               <button
                 type="button"
                 onClick={() => setShowAddStaffForm((p) => !p)}
                 className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs flex items-center gap-1 cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
-                <span>Create Pre-Approved Staff</span>
+                <span>Quick Pre-Approve Staff</span>
               </button>
               <button
                 type="button"
                 onClick={loadAccounts}
-                className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 cursor-pointer"
+                className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-transparent cursor-pointer"
                 title="Refresh Accounts"
               >
                 <RefreshCw className={`w-4 h-4 ${loadingAccounts ? 'animate-spin' : ''}`} />
@@ -1473,12 +1524,279 @@ export const MasterAdminHubView: React.FC<MasterAdminHubViewProps> = ({
             </div>
           </div>
 
+          {/* EMAIL INVITE TO REGISTER WITH COMPOSE MESSAGE & AUTO PRE-APPROVAL */}
+          {showEmailInviteComposer && (
+            <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-emerald-50 via-white to-slate-50 dark:from-slate-950 dark:via-slate-900 dark:to-emerald-950/30 border border-emerald-300 dark:border-emerald-500/50 space-y-4 shadow-sm dark:shadow-lg">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-emerald-200 dark:border-slate-800 pb-3">
+                <div className="space-y-0.5">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="px-2 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-500/20 border border-emerald-300 dark:border-emerald-500/40 text-emerald-800 dark:text-emerald-300 font-mono text-[10px] font-black uppercase">
+                      EMAIL INVITE + INSTANT PRE-APPROVAL
+                    </span>
+                    <h4 className="text-sm font-black text-slate-900 dark:text-white flex items-center gap-1.5">
+                      <Mail className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                      <span>Send Email Invite to Register (with Compose Message)</span>
+                    </h4>
+                  </div>
+                  <p className="text-xs text-slate-600 dark:text-slate-400">
+                    Customize the registration invite message below. Sending or copying automatically pre-approves the account so the recipient can log in immediately without waiting!
+                  </p>
+                </div>
+
+                <label className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-500/40 cursor-pointer self-start sm:self-center">
+                  <input
+                    type="checkbox"
+                    checked={inviteAutoApprove}
+                    onChange={(e) => setInviteAutoApprove(e.target.checked)}
+                    className="accent-emerald-600 dark:accent-emerald-500 w-3.5 h-3.5"
+                  />
+                  <span className="text-xs font-bold text-emerald-800 dark:text-emerald-300">
+                    Auto Pre-Approve Account for Instant Login
+                  </span>
+                </label>
+              </div>
+
+              {inviteStatusBanner && (
+                <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/90 border border-emerald-300 dark:border-emerald-500/70 text-xs font-bold text-emerald-800 dark:text-emerald-200 flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                  <span>{inviteStatusBanner}</span>
+                </div>
+              )}
+
+              {uploadError && (
+                <div className="p-3 rounded-xl bg-red-50 dark:bg-red-950/80 border border-red-200 dark:border-red-700 text-xs font-bold text-red-800 dark:text-red-200 flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0" />
+                  <span>{uploadError}</span>
+                </div>
+              )}
+
+              {/* Recipient & Pre-Approved Profile Fields */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                    Recipient Email Address *
+                  </label>
+                  <input
+                    type="email"
+                    value={inviteEmail}
+                    onChange={(e) => setInviteEmail(e.target.value)}
+                    placeholder="e.g. staff.name@gmail.com"
+                    className="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 focus:border-emerald-500 dark:focus:border-emerald-400 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                    Recipient Full Name (Certificate Name)
+                  </label>
+                  <input
+                    type="text"
+                    value={inviteName}
+                    onChange={(e) => setInviteName(e.target.value)}
+                    placeholder="e.g. Maria Clara"
+                    className="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 focus:border-emerald-500 dark:focus:border-emerald-400 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                    Assigned Temporary Password
+                  </label>
+                  <input
+                    type="text"
+                    value={invitePassword}
+                    onChange={(e) => setInvitePassword(e.target.value)}
+                    placeholder="Staff2026!"
+                    className="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 focus:border-emerald-500 dark:focus:border-emerald-400 rounded-xl px-3 py-2 text-xs font-mono text-emerald-700 dark:text-emerald-300 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                    Assigned Branch Location
+                  </label>
+                  <select
+                    value={inviteBranch}
+                    onChange={(e) => {
+                      const nextB = e.target.value;
+                      setInviteBranch(nextB);
+                      const validPos = getPositionsForBranch(itConfig, nextB);
+                      if (!validPos.includes(invitePosition)) {
+                        setInvitePosition(validPos[0] || 'FOH Receptionist');
+                      }
+                    }}
+                    className="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 focus:border-emerald-500 dark:focus:border-emerald-400 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none"
+                  >
+                    {branchList.map((b) => (
+                      <option key={b} value={b}>
+                        {b}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                    Assigned Position / Role
+                  </label>
+                  <select
+                    value={invitePosition}
+                    onChange={(e) => setInvitePosition(e.target.value)}
+                    className="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 focus:border-emerald-500 dark:focus:border-emerald-400 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none"
+                  >
+                    {getPositionsForBranch(itConfig, inviteBranch).map((p) => (
+                      <option key={p} value={p}>
+                        {p}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                    Portal Access Level
+                  </label>
+                  <select
+                    value={inviteRole}
+                    onChange={(e) => setInviteRole(e.target.value as AccountRole)}
+                    className="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 focus:border-emerald-500 dark:focus:border-emerald-400 rounded-xl px-3 py-2 text-xs font-bold text-amber-700 dark:text-amber-300 focus:outline-none"
+                  >
+                    <option value="staff">Staff Account (Standard Portal Access)</option>
+                    <option value="it">IT Hub Account (System &amp; Branch Config)</option>
+                    <option value="master">Master Account (Full Master Hub)</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Email Subject & Compose Message Editor */}
+              <div className="space-y-2.5 pt-1">
+                <div>
+                  <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                    Email Subject Line
+                  </label>
+                  <input
+                    type="text"
+                    value={inviteSubject}
+                    onChange={(e) => setInviteSubject(e.target.value)}
+                    className="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 focus:border-emerald-500 dark:focus:border-emerald-400 rounded-xl px-3 py-2 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between gap-2 mb-1">
+                    <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300">
+                      Compose Invitation Message (Editable Body — Includes Direct Registration Link &amp; Login Credentials)
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setInviteCustomBodyEdited(false);
+                        setInviteBody(
+                          generateDefaultInviteMessage(
+                            inviteName,
+                            inviteEmail,
+                            invitePassword,
+                            inviteBranch,
+                            invitePosition,
+                            inviteAutoApprove
+                          )
+                        );
+                      }}
+                      className="text-[11px] font-bold text-amber-700 dark:text-amber-300 hover:text-amber-800 dark:hover:text-amber-200 underline cursor-pointer"
+                    >
+                      Reset to Default Template
+                    </button>
+                  </div>
+                  <textarea
+                    rows={9}
+                    value={inviteBody}
+                    onChange={(e) => {
+                      setInviteCustomBodyEdited(true);
+                      setInviteBody(e.target.value);
+                    }}
+                    className="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 focus:border-emerald-500 dark:focus:border-emerald-400 rounded-xl p-3 text-xs font-mono text-slate-800 dark:text-slate-200 leading-relaxed focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              {/* Send & Copy Action Bar */}
+              <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2 border-t border-emerald-200 dark:border-slate-800">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={isSendingInvite}
+                    onClick={handleSendInviteViaGmail}
+                    className="px-4 py-2.5 rounded-xl bg-emerald-600 dark:bg-emerald-500 hover:bg-emerald-500 dark:hover:bg-emerald-400 disabled:opacity-50 text-white dark:text-slate-950 font-black text-xs flex items-center gap-1.5 shadow-md cursor-pointer"
+                  >
+                    <Send className="w-3.5 h-3.5" />
+                    <span>
+                      {isSendingInvite
+                        ? 'Pre-Approving...'
+                        : '1. Pre-Approve & Send via Gmail Compose'}
+                    </span>
+                    <ExternalLink className="w-3 h-3" />
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={isSendingInvite}
+                    onClick={handleSendInviteViaMailto}
+                    className="px-3.5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-slate-950 font-black text-xs flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Mail className="w-3.5 h-3.5" />
+                    <span>2. Pre-Approve &amp; Open Email App</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={isSendingInvite}
+                    onClick={handleCopyInviteAndPreApprove}
+                    className="px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-600 text-slate-900 dark:text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer"
+                  >
+                    {copiedKey === 'invite-full-msg' ? (
+                      <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                    ) : (
+                      <Copy className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                    )}
+                    <span>
+                      {copiedKey === 'invite-full-msg'
+                        ? 'Copied Invite & Pre-Approved!'
+                        : '3. Pre-Approve & Copy Message'}
+                    </span>
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    const url = buildInviteRegistrationUrl();
+                    handleCopy(url, 'invite-link-only');
+                  }}
+                  className="px-3 py-2 rounded-xl bg-white dark:bg-slate-950 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-300 dark:border-slate-800 text-slate-700 dark:text-slate-300 text-xs font-mono font-bold flex items-center gap-1.5 cursor-pointer"
+                >
+                  {copiedKey === 'invite-link-only' ? (
+                    <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                  ) : (
+                    <Link2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                  )}
+                  <span>
+                    {copiedKey === 'invite-link-only'
+                      ? 'Registration Link Copied!'
+                      : 'Copy Registration Link Only'}
+                  </span>
+                </button>
+              </div>
+            </div>
+          )}
+
           {showAddStaffForm && (
             <form
               onSubmit={handleMasterCreateApprovedStaff}
-              className="p-4 rounded-2xl bg-slate-950 border border-amber-500/40 space-y-3"
+              className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-amber-300 dark:border-amber-500/40 space-y-3"
             >
-              <div className="text-xs font-bold text-amber-300">
+              <div className="text-xs font-bold text-amber-800 dark:text-amber-300">
                 Create Pre-Approved Staff or Master Account (Master Direct Provisioning)
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
@@ -1487,28 +1805,28 @@ export const MasterAdminHubView: React.FC<MasterAdminHubViewProps> = ({
                   value={newStaffName}
                   onChange={(e) => setNewStaffName(e.target.value)}
                   placeholder="Employee Full Name"
-                  className="bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white"
+                  className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white"
                 />
                 <input
                   type="text"
                   value={newStaffEmail}
                   onChange={(e) => setNewStaffEmail(e.target.value)}
                   placeholder="Email or Employee ID"
-                  className="bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white"
+                  className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white"
                 />
                 <input
                   type="text"
                   value={newStaffPassword}
                   onChange={(e) => setNewStaffPassword(e.target.value)}
                   placeholder="Password"
-                  className="bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white"
+                  className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white"
                 />
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
                 <select
                   value={newStaffBranch}
                   onChange={(e) => setNewStaffBranch(e.target.value)}
-                  className="bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white"
+                  className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white"
                 >
                   {branchList.map((b) => (
                     <option key={b} value={b}>
@@ -1519,7 +1837,7 @@ export const MasterAdminHubView: React.FC<MasterAdminHubViewProps> = ({
                 <select
                   value={newStaffPosition}
                   onChange={(e) => setNewStaffPosition(e.target.value)}
-                  className="bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white"
+                  className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white"
                 >
                   {getPositionsForBranch(itConfig, newStaffBranch).map((p) => (
                     <option key={p} value={p}>
@@ -1530,7 +1848,7 @@ export const MasterAdminHubView: React.FC<MasterAdminHubViewProps> = ({
                 <select
                   value={newStaffRole}
                   onChange={(e) => setNewStaffRole(e.target.value as AccountRole)}
-                  className="bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs font-bold text-amber-300"
+                  className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-xl px-3 py-2 text-xs font-bold text-amber-700 dark:text-amber-300"
                 >
                   <option value="staff">Role: Staff Account</option>
                   <option value="it">Role: IT Hub Account (Features, Branches &amp; Positions)</option>
@@ -1538,9 +1856,10 @@ export const MasterAdminHubView: React.FC<MasterAdminHubViewProps> = ({
                 </select>
                 <button
                   type="submit"
-                  className="py-2 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs cursor-pointer"
+                  disabled={creatingStaff}
+                  className="py-2 px-4 rounded-xl bg-emerald-600 dark:bg-emerald-500 hover:bg-emerald-500 dark:hover:bg-emerald-400 disabled:opacity-50 text-white dark:text-slate-950 font-black text-xs cursor-pointer"
                 >
-                  Save &amp; Approve Account
+                  {creatingStaff ? 'Saving & Approving...' : 'Save & Approve Account'}
                 </button>
               </div>
             </form>
@@ -1569,7 +1888,7 @@ export const MasterAdminHubView: React.FC<MasterAdminHubViewProps> = ({
                 className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-colors cursor-pointer ${
                   accountFilter === tab.id
                     ? 'bg-red-600 text-white'
-                    : 'bg-slate-950 text-slate-400 hover:text-white border border-slate-800'
+                    : 'bg-slate-100 dark:bg-slate-950 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-800'
                 }`}
               >
                 {tab.label}
@@ -1578,8 +1897,8 @@ export const MasterAdminHubView: React.FC<MasterAdminHubViewProps> = ({
           </div>
 
           {savedProfileMessage && (
-            <div className="p-3 rounded-xl bg-emerald-950/80 border border-emerald-500/60 text-xs font-bold text-emerald-200 flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+            <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/80 border border-emerald-300 dark:border-emerald-500/60 text-xs font-bold text-emerald-800 dark:text-emerald-200 flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
               <span>{savedProfileMessage}</span>
             </div>
           )}
@@ -1604,25 +1923,25 @@ export const MasterAdminHubView: React.FC<MasterAdminHubViewProps> = ({
                   key={acc.uid}
                   className={`p-3.5 rounded-2xl border space-y-3 ${
                     acc.status === 'pending'
-                      ? 'bg-amber-950/20 border-amber-500/50'
-                      : 'bg-slate-950 border-slate-800'
+                      ? 'bg-amber-50 dark:bg-amber-950/20 border-amber-300 dark:border-amber-500/50'
+                      : 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800'
                   }`}
                 >
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="space-y-1.5 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-sm font-bold text-white">{acc.displayName}</span>
+                        <span className="text-sm font-bold text-slate-900 dark:text-white">{acc.displayName}</span>
 
                         {/* Confidentiality Agreement Acceptance Indicator Beside Name */}
                         <span
                           className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-mono font-bold border ${
                             ndaAccepted
-                              ? 'bg-emerald-950/80 text-emerald-300 border-emerald-600/60'
-                              : 'bg-red-950/80 text-red-300 border-red-700/60'
+                              ? 'bg-emerald-50 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-600/60'
+                              : 'bg-red-50 dark:bg-red-950/80 text-red-700 dark:text-red-300 border-red-200 dark:border-red-700/60'
                           }`}
                           title={`Confidentiality Agreement signed with "${ndaSig}" on ${ndaDateFormatted}`}
                         >
-                          <CheckCircle2 className="w-3 h-3 text-emerald-400 shrink-0" />
+                          <CheckCircle2 className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
                           <span>
                             Confidentiality Agreement: Accepted (&quot;{ndaSig}&quot;) · {ndaDateFormatted}
                           </span>
@@ -1631,21 +1950,21 @@ export const MasterAdminHubView: React.FC<MasterAdminHubViewProps> = ({
                         <span
                           className={`text-[11px] font-mono font-bold uppercase ${
                             isMaster
-                              ? 'text-amber-300'
+                              ? 'text-amber-700 dark:text-amber-300'
                               : acc.status === 'approved'
-                              ? 'text-emerald-400'
+                              ? 'text-emerald-700 dark:text-emerald-400'
                               : acc.status === 'pending'
-                              ? 'text-amber-400'
-                              : 'text-red-400'
+                              ? 'text-amber-600 dark:text-amber-400'
+                              : 'text-red-600 dark:text-red-400'
                           }`}
                         >
                           [{isMaster ? 'MASTER ACCOUNT' : acc.status}]
                         </span>
                       </div>
-                      <div className="text-xs text-slate-400 flex items-center gap-2 flex-wrap">
-                        <span className="font-mono text-slate-300">{acc.email}</span>
+                      <div className="text-xs text-slate-600 dark:text-slate-400 flex items-center gap-2 flex-wrap">
+                        <span className="font-mono text-slate-800 dark:text-slate-300">{acc.email}</span>
                         <span>·</span>
-                        <span className="text-amber-300 font-semibold">{acc.position}</span>
+                        <span className="text-amber-700 dark:text-amber-300 font-semibold">{acc.position}</span>
                         <span>·</span>
                         <span>{acc.branch}</span>
                       </div>
@@ -1654,58 +1973,69 @@ export const MasterAdminHubView: React.FC<MasterAdminHubViewProps> = ({
                     <div className="flex items-center gap-2 shrink-0 flex-wrap">
                       <button
                         type="button"
+                        onClick={() => handleLoadAccountIntoInviteComposer(acc)}
+                        className="px-2.5 py-1.5 rounded-xl bg-emerald-50 dark:bg-slate-900 hover:bg-emerald-100 dark:hover:bg-slate-800 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/40 font-bold text-xs flex items-center gap-1 cursor-pointer"
+                        title="Compose & Send Registration / Login Invite Email to this Staff Member"
+                      >
+                        <Mail className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                        <span>Email Invite</span>
+                      </button>
+
+                      <button
+                        type="button"
                         onClick={() =>
                           isEditingThis ? handleCancelEditProfile() : handleStartEditProfile(acc)
                         }
                         className={`px-3 py-1.5 rounded-xl font-bold text-xs flex items-center gap-1.5 cursor-pointer border transition-colors ${
                           isEditingThis
-                            ? 'bg-slate-800 text-slate-200 border-slate-600'
-                            : 'bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border-amber-500/40'
+                            ? 'bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border-slate-300 dark:border-slate-600'
+                            : 'bg-amber-50 dark:bg-amber-500/15 hover:bg-amber-100 dark:hover:bg-amber-500/25 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-500/40'
                         }`}
-                        title="Master Account Only: Edit Employee Name, Position & Branch for Certificates"
+                        title="Master Account Only: Edit Employee Name, Position & Branch"
                       >
-                        <Pencil className="w-3.5 h-3.5 text-amber-400" />
+                        <Pencil className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
                         <span>{isEditingThis ? 'Cancel Edit' : 'Edit Name & Position'}</span>
                       </button>
-
-                      {acc.status === 'approved' && (
-                        <button
-                          type="button"
-                          onClick={() => handleMasterIssueSingleCertForAccount(acc)}
-                          className="px-3 py-1.5 rounded-xl bg-emerald-950/80 hover:bg-emerald-900 text-emerald-300 border border-emerald-700/60 font-bold text-xs flex items-center gap-1.5 cursor-pointer"
-                          title="Issue or Verify Single Official Certificate for this Staff Member"
-                        >
-                          <Award className="w-3.5 h-3.5 text-emerald-400" />
-                          <span>Verify / Issue Cert</span>
-                        </button>
-                      )}
 
                       {!isMaster && (
                         <>
                           {acc.status !== 'approved' && (
                             <button
+                              disabled={processingAccountUid === acc.uid}
                               onClick={() => handleApprovalAction(acc, 'approved')}
-                              className="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs flex items-center gap-1 cursor-pointer"
+                              className="px-3 py-1.5 rounded-xl bg-emerald-600 dark:bg-emerald-500 hover:bg-emerald-500 dark:hover:bg-emerald-400 disabled:opacity-50 text-white dark:text-slate-950 font-black text-xs flex items-center gap-1 cursor-pointer"
                             >
                               <CheckCircle2 className="w-3.5 h-3.5" />
-                              <span>Approve Account</span>
+                              <span>
+                                {processingAccountUid === acc.uid
+                                  ? 'Approving...'
+                                  : 'Approve Account'}
+                              </span>
                             </button>
                           )}
 
                           {acc.status !== 'rejected' && (
                             <button
+                              disabled={processingAccountUid === acc.uid}
                               onClick={() => handleApprovalAction(acc, 'rejected')}
-                              className="px-3 py-1.5 rounded-xl bg-red-950 hover:bg-red-900 text-red-200 border border-red-800/60 font-semibold text-xs flex items-center gap-1 cursor-pointer"
+                              className="px-3 py-1.5 rounded-xl bg-red-50 dark:bg-red-950 hover:bg-red-100 dark:hover:bg-red-900 disabled:opacity-50 text-red-700 dark:text-red-200 border border-red-200 dark:border-red-800/60 font-semibold text-xs flex items-center gap-1 cursor-pointer"
                             >
                               <UserX className="w-3.5 h-3.5" />
-                              <span>{acc.status === 'pending' ? 'Decline' : 'Revoke Access'}</span>
+                              <span>
+                                {processingAccountUid === acc.uid
+                                  ? 'Updating...'
+                                  : acc.status === 'pending'
+                                  ? 'Decline'
+                                  : 'Revoke Access'}
+                              </span>
                             </button>
                           )}
 
                           {acc.status === 'approved' && (
                             <button
+                              disabled={processingAccountUid === acc.uid}
                               onClick={() => handleApprovalAction(acc, 'approved', 'master')}
-                              className="px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-amber-300 border border-slate-700 text-[11px] font-semibold cursor-pointer"
+                              className="px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 hover:bg-amber-50 dark:hover:bg-slate-800 disabled:opacity-50 text-amber-700 dark:text-amber-300 border border-slate-300 dark:border-slate-700 text-[11px] font-semibold cursor-pointer"
                             >
                               Promote to Master
                             </button>
@@ -1715,43 +2045,43 @@ export const MasterAdminHubView: React.FC<MasterAdminHubViewProps> = ({
                     </div>
                   </div>
 
-                  {/* Inline Master Account Profile Editor (Name, Position, Branch for Certificates) */}
+                  {/* Inline Master Account Profile Editor (Name, Position, Branch) */}
                   {isEditingThis && (
-                    <div className="p-3.5 rounded-xl bg-slate-900/95 border border-amber-500/50 space-y-3">
+                    <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900/95 border border-amber-300 dark:border-amber-500/50 space-y-3">
                       <div className="flex items-center justify-between flex-wrap gap-2">
-                        <span className="text-xs font-bold text-amber-300 flex items-center gap-1.5">
-                          <Pencil className="w-3.5 h-3.5 text-amber-400" />
+                        <span className="text-xs font-bold text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
+                          <Pencil className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
                           <span>
-                            Master Override: Edit Certificate Name, Position &amp; Branch for {acc.email}
+                            Master Override: Edit Staff Name, Position &amp; Branch for {acc.email}
                           </span>
                         </span>
-                        <span className="text-[10px] font-mono text-slate-400">
-                          Changes sync to all Training Certificates immediately
+                        <span className="text-[10px] font-mono text-slate-500 dark:text-slate-400">
+                          Changes sync across portal profile records immediately
                         </span>
                       </div>
 
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                         <div>
-                          <label className="text-[10px] font-bold uppercase tracking-wider text-slate-300 block mb-1">
-                            Employee Full Name (Certificate Name)
+                          <label className="text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 block mb-1">
+                            Employee Full Name
                           </label>
                           <input
                             type="text"
                             value={editDisplayName}
                             onChange={(e) => setEditDisplayName(e.target.value)}
                             placeholder="Employee Full Name"
-                            className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500"
+                            className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-amber-500"
                           />
                         </div>
 
                         <div>
-                          <label className="text-[10px] font-bold uppercase tracking-wider text-slate-300 block mb-1">
+                          <label className="text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 block mb-1">
                             Official Position / Designation
                           </label>
                           <select
                             value={editPosition}
                             onChange={(e) => setEditPosition(e.target.value)}
-                            className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500"
+                            className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-amber-500"
                           >
                             {!positionList.includes(editPosition) && editPosition && (
                               <option value={editPosition}>{editPosition}</option>
@@ -1765,13 +2095,13 @@ export const MasterAdminHubView: React.FC<MasterAdminHubViewProps> = ({
                         </div>
 
                         <div>
-                          <label className="text-[10px] font-bold uppercase tracking-wider text-slate-300 block mb-1">
+                          <label className="text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 block mb-1">
                             Branch / Store Location
                           </label>
                           <select
                             value={editBranch}
                             onChange={(e) => setEditBranch(e.target.value)}
-                            className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500"
+                            className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-amber-500"
                           >
                             {!branchList.includes(editBranch) && editBranch && (
                               <option value={editBranch}>{editBranch}</option>
@@ -1789,7 +2119,7 @@ export const MasterAdminHubView: React.FC<MasterAdminHubViewProps> = ({
                         <button
                           type="button"
                           onClick={handleCancelEditProfile}
-                          className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold flex items-center gap-1 cursor-pointer"
+                          className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-bold flex items-center gap-1 cursor-pointer"
                         >
                           <X className="w-3.5 h-3.5" />
                           <span>Cancel</span>
@@ -1798,42 +2128,42 @@ export const MasterAdminHubView: React.FC<MasterAdminHubViewProps> = ({
                           type="button"
                           onClick={() => handleSaveEditedProfile(acc)}
                           disabled={savingProfileUid === acc.uid}
-                          className="px-4 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 font-black text-xs flex items-center gap-1.5 cursor-pointer"
+                          className="px-4 py-1.5 rounded-xl bg-emerald-600 dark:bg-emerald-500 hover:bg-emerald-500 dark:hover:bg-emerald-400 disabled:opacity-50 text-white dark:text-slate-950 font-black text-xs flex items-center gap-1.5 cursor-pointer"
                         >
                           <Save className="w-3.5 h-3.5" />
                           <span>
-                            {savingProfileUid === acc.uid
-                              ? 'Saving Profile...'
-                              : 'Save Certificate Name & Position'}
-                          </span>
-                        </button>
+                              {savingProfileUid === acc.uid
+                                ? 'Saving Profile...'
+                                : 'Save Name & Position'}
+                            </span>
+                          </button>
+                        </div>
                       </div>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Dedicated Master Confidentiality Agreement Acceptance Log Table */}
-          <div className="pt-4 border-t border-slate-800 space-y-2.5">
-            <div className="flex items-center justify-between flex-wrap gap-2">
-              <h4 className="text-xs sm:text-sm font-bold text-emerald-300 flex items-center gap-1.5">
-                <ShieldCheck className="w-4 h-4 text-emerald-400" />
-                <span>
-                  Master Confidentiality Agreement Acceptance Registry ({accounts.length} Signed)
-                </span>
-              </h4>
-              <span className="text-[11px] font-mono text-slate-400">
-                Verification Method: Manual Typing of &quot;I AGREE&quot; · Name &amp; Position Editable by Master
-              </span>
+                    )}
+                  </div>
+                );
+              })}
             </div>
 
-            <div className="overflow-x-auto rounded-2xl border border-slate-800 bg-slate-950">
-              <table className="w-full text-left border-collapse text-xs">
-                <thead>
-                  <tr className="border-b border-slate-800 bg-slate-900/80 text-[10px] font-mono uppercase text-slate-400">
-                    <th className="py-2.5 px-3">Staff Name (Certificate)</th>
+            {/* Dedicated Master Confidentiality Agreement Acceptance Log Table */}
+            <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-2.5">
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <h4 className="text-xs sm:text-sm font-bold text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5">
+                  <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                  <span>
+                    Master Confidentiality Agreement Acceptance Registry ({accounts.length} Signed)
+                  </span>
+                </h4>
+                <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                  Verification Method: Manual Typing of &quot;I AGREE&quot; · Name &amp; Position Editable by Master
+                </span>
+              </div>
+
+              <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/80 text-[10px] font-mono uppercase text-slate-500 dark:text-slate-400">
+                      <th className="py-2.5 px-3">Staff Name</th>
                     <th className="py-2.5 px-3">Confidentiality Agreement Status</th>
                     <th className="py-2.5 px-3">Typed Confirmation</th>
                     <th className="py-2.5 px-3">Position &amp; Branch</th>
@@ -1841,31 +2171,31 @@ export const MasterAdminHubView: React.FC<MasterAdminHubViewProps> = ({
                     <th className="py-2.5 px-3">Master Action</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-800/70">
+                <tbody className="divide-y divide-slate-200 dark:divide-slate-800/70">
                   {accounts.map((acc) => {
                     const ndaDate = acc.ndaAcceptedAt || acc.createdAt;
                     return (
-                      <tr key={`nda-${acc.uid}`} className="hover:bg-slate-900/40">
-                        <td className="py-2.5 px-3 font-bold text-white whitespace-nowrap">
+                      <tr key={`nda-${acc.uid}`} className="hover:bg-slate-50 dark:hover:bg-slate-900/40">
+                        <td className="py-2.5 px-3 font-bold text-slate-900 dark:text-white whitespace-nowrap">
                           {acc.displayName}
-                          <span className="block text-[10px] font-mono font-normal text-slate-400">
+                          <span className="block text-[10px] font-mono font-normal text-slate-500 dark:text-slate-400">
                             {acc.email}
                           </span>
                         </td>
                         <td className="py-2.5 px-3 whitespace-nowrap">
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-950 text-emerald-300 border border-emerald-700/60 font-semibold text-[11px]">
-                            <CheckCircle2 className="w-3 h-3 text-emerald-400" />
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-700/60 font-semibold text-[11px]">
+                            <CheckCircle2 className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
                             <span>Accepted Agreement</span>
                           </span>
                         </td>
-                        <td className="py-2.5 px-3 font-mono font-bold text-amber-300 whitespace-nowrap">
+                        <td className="py-2.5 px-3 font-mono font-bold text-amber-700 dark:text-amber-300 whitespace-nowrap">
                           &quot;{acc.ndaSignature || 'I AGREE'}&quot;
                         </td>
-                        <td className="py-2.5 px-3 text-slate-300">
-                          <span className="font-semibold text-amber-300">{acc.position}</span> ·{' '}
-                          <span className="text-slate-400">{acc.branch}</span>
+                        <td className="py-2.5 px-3 text-slate-700 dark:text-slate-300">
+                          <span className="font-semibold text-amber-700 dark:text-amber-300">{acc.position}</span> ·{' '}
+                          <span className="text-slate-500 dark:text-slate-400">{acc.branch}</span>
                         </td>
-                        <td className="py-2.5 px-3 font-mono text-[11px] text-slate-400 whitespace-nowrap">
+                        <td className="py-2.5 px-3 font-mono text-[11px] text-slate-500 dark:text-slate-400 whitespace-nowrap">
                           {ndaDate
                             ? new Date(ndaDate).toLocaleString('en-US', {
                                 month: 'short',
@@ -1879,12 +2209,12 @@ export const MasterAdminHubView: React.FC<MasterAdminHubViewProps> = ({
                             <span
                               className={`font-mono text-[10px] font-bold uppercase px-2 py-0.5 rounded ${
                                 acc.role === 'master'
-                                  ? 'bg-amber-950 text-amber-300 border border-amber-700'
+                                  ? 'bg-amber-50 dark:bg-amber-950 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700'
                                   : acc.status === 'approved'
-                                  ? 'bg-emerald-950 text-emerald-300 border border-emerald-700'
+                                  ? 'bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-700'
                                   : acc.status === 'pending'
-                                  ? 'bg-amber-950/80 text-amber-300 border border-amber-800'
-                                  : 'bg-red-950 text-red-300 border border-red-800'
+                                  ? 'bg-amber-50 dark:bg-amber-950/80 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800'
+                                  : 'bg-red-50 dark:bg-red-950 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-800'
                               }`}
                             >
                               {acc.role === 'master' ? 'MASTER' : acc.status}
@@ -1892,7 +2222,7 @@ export const MasterAdminHubView: React.FC<MasterAdminHubViewProps> = ({
                             <button
                               type="button"
                               onClick={() => handleStartEditProfile(acc)}
-                              className="px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-amber-300 border border-slate-700 text-[10px] font-bold flex items-center gap-1 cursor-pointer"
+                              className="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-900 hover:bg-amber-50 dark:hover:bg-slate-800 text-amber-700 dark:text-amber-300 border border-slate-200 dark:border-slate-700 text-[10px] font-bold flex items-center gap-1 cursor-pointer"
                             >
                               <Pencil className="w-2.5 h-2.5" />
                               <span>Edit Name/Pos</span>
@@ -1913,91 +2243,91 @@ export const MasterAdminHubView: React.FC<MasterAdminHubViewProps> = ({
           SECTION 3: MASTER ACCOUNT DETAILS & CREDENTIALS CARD
          ===================================================================== */}
       {activeSection === 'credentials' && (
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4">
-          <div className="border-b border-slate-800 pb-3">
-            <h3 className="text-sm sm:text-base font-bold text-white flex items-center gap-2">
-              <KeyRound className="w-4 h-4 text-amber-400" />
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4 shadow-sm">
+          <div className="border-b border-slate-200 dark:border-slate-800 pb-3">
+            <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+              <KeyRound className="w-4 h-4 text-amber-600 dark:text-amber-400" />
               <span>Official Master Account Details & Credentials</span>
             </h3>
-            <p className="text-xs text-slate-400 mt-0.5">
+            <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
               Use these credentials on any device to sign in directly to the Master Account, approve staff registrations, and upload SOPs, Policies, Guides, and Station Checklists.
             </p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-            <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between">
+            <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
               <div>
-                <span className="text-[10px] text-slate-400 block">Master Email Address</span>
-                <span className="font-mono font-bold text-white text-sm">
+                <span className="text-[10px] text-slate-500 dark:text-slate-400 block">Master Email Address</span>
+                <span className="font-mono font-bold text-slate-900 dark:text-white text-sm">
                   {MASTER_ACCOUNT_DETAILS.email}
                 </span>
               </div>
               <button
                 onClick={() => handleCopy(MASTER_ACCOUNT_DETAILS.email, 'm-email')}
-                className="p-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300 cursor-pointer"
+                className="p-2 rounded-lg bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-transparent cursor-pointer"
               >
-                {copiedKey === 'm-email' ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
+                {copiedKey === 'm-email' ? <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400" /> : <Copy className="w-4 h-4" />}
               </button>
             </div>
 
-            <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between">
+            <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
               <div>
-                <span className="text-[10px] text-slate-400 block">Master Username / ID</span>
-                <span className="font-mono font-bold text-amber-300 text-sm">
+                <span className="text-[10px] text-slate-500 dark:text-slate-400 block">Master Username / ID</span>
+                <span className="font-mono font-bold text-amber-700 dark:text-amber-300 text-sm">
                   {MASTER_ACCOUNT_DETAILS.username}
                 </span>
               </div>
               <button
                 onClick={() => handleCopy(MASTER_ACCOUNT_DETAILS.username, 'm-user')}
-                className="p-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300 cursor-pointer"
+                className="p-2 rounded-lg bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-transparent cursor-pointer"
               >
-                {copiedKey === 'm-user' ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
+                {copiedKey === 'm-user' ? <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400" /> : <Copy className="w-4 h-4" />}
               </button>
             </div>
 
-            <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between">
+            <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
               <div>
-                <span className="text-[10px] text-slate-400 block">Master Password</span>
-                <span className="font-mono font-bold text-emerald-400 text-sm">
+                <span className="text-[10px] text-slate-500 dark:text-slate-400 block">Master Password</span>
+                <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400 text-sm">
                   {MASTER_ACCOUNT_DETAILS.password}
                 </span>
               </div>
               <button
                 onClick={() => handleCopy(MASTER_ACCOUNT_DETAILS.password, 'm-pw')}
-                className="p-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300 cursor-pointer"
+                className="p-2 rounded-lg bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-transparent cursor-pointer"
               >
-                {copiedKey === 'm-pw' ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
+                {copiedKey === 'm-pw' ? <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400" /> : <Copy className="w-4 h-4" />}
               </button>
             </div>
 
-            <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between">
+            <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
               <div>
-                <span className="text-[10px] text-slate-400 block">Authorized Google Master Email</span>
-                <span className="font-mono font-bold text-white text-sm">
+                <span className="text-[10px] text-slate-500 dark:text-slate-400 block">Authorized Google Master Email</span>
+                <span className="font-mono font-bold text-slate-900 dark:text-white text-sm">
                   {MASTER_ACCOUNT_DETAILS.googleOwnerEmail}
                 </span>
               </div>
               <button
                 onClick={() => handleCopy(MASTER_ACCOUNT_DETAILS.googleOwnerEmail, 'm-google')}
-                className="p-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300 cursor-pointer"
+                className="p-2 rounded-lg bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-transparent cursor-pointer"
               >
-                {copiedKey === 'm-google' ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
+                {copiedKey === 'm-google' ? <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400" /> : <Copy className="w-4 h-4" />}
               </button>
             </div>
           </div>
 
           {/* Dedicated IT Hub Account Credentials & Shortcut Card */}
-          <div className="p-4 rounded-2xl bg-cyan-950/30 border border-cyan-500/40 space-y-3 text-xs">
+          <div className="p-4 rounded-2xl bg-cyan-50 dark:bg-cyan-950/30 border border-cyan-200 dark:border-cyan-500/40 space-y-3 text-xs">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div className="font-bold text-cyan-300 flex items-center gap-1.5">
-                <Cpu className="w-4 h-4 text-cyan-400" />
+              <div className="font-bold text-cyan-800 dark:text-cyan-300 flex items-center gap-1.5">
+                <Cpu className="w-4 h-4 text-cyan-600 dark:text-cyan-400" />
                 <span>Official IT Hub Account Details (Troubleshooting, Features, Branches &amp; Positions)</span>
               </div>
               {onOpenItHub && (
                 <button
                   type="button"
                   onClick={onOpenItHub}
-                  className="px-3 py-1.5 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-black text-xs flex items-center gap-1.5 cursor-pointer self-start sm:self-auto"
+                  className="px-3 py-1.5 rounded-xl bg-cyan-600 dark:bg-cyan-400 hover:bg-cyan-500 dark:hover:bg-cyan-300 text-white dark:text-slate-950 font-black text-xs flex items-center gap-1.5 cursor-pointer self-start sm:self-auto"
                 >
                   <Cpu className="w-3.5 h-3.5" />
                   <span>Open IT Hub Console</span>
@@ -2005,58 +2335,58 @@ export const MasterAdminHubView: React.FC<MasterAdminHubViewProps> = ({
               )}
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-              <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between">
+              <div className="p-3 rounded-xl bg-white dark:bg-slate-950 border border-cyan-200 dark:border-slate-800 flex items-center justify-between">
                 <div>
-                  <span className="text-[10px] text-slate-400 block">IT Hub Email</span>
-                  <span className="font-mono font-bold text-white">{IT_ACCOUNT_DETAILS.email}</span>
+                  <span className="text-[10px] text-slate-500 dark:text-slate-400 block">IT Hub Email</span>
+                  <span className="font-mono font-bold text-slate-900 dark:text-white">{IT_ACCOUNT_DETAILS.email}</span>
                 </div>
                 <button
                   onClick={() => handleCopy(IT_ACCOUNT_DETAILS.email, 'it-email')}
-                  className="p-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300 cursor-pointer"
+                  className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer"
                 >
-                  {copiedKey === 'it-email' ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                  {copiedKey === 'it-email' ? <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
                 </button>
               </div>
-              <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between">
+              <div className="p-3 rounded-xl bg-white dark:bg-slate-950 border border-cyan-200 dark:border-slate-800 flex items-center justify-between">
                 <div>
-                  <span className="text-[10px] text-slate-400 block">IT Hub Username / ID</span>
-                  <span className="font-mono font-bold text-cyan-300">{IT_ACCOUNT_DETAILS.username}</span>
+                  <span className="text-[10px] text-slate-500 dark:text-slate-400 block">IT Hub Username / ID</span>
+                  <span className="font-mono font-bold text-cyan-700 dark:text-cyan-300">{IT_ACCOUNT_DETAILS.username}</span>
                 </div>
                 <button
                   onClick={() => handleCopy(IT_ACCOUNT_DETAILS.username, 'it-user')}
-                  className="p-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300 cursor-pointer"
+                  className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer"
                 >
-                  {copiedKey === 'it-user' ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                  {copiedKey === 'it-user' ? <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
                 </button>
               </div>
-              <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between">
+              <div className="p-3 rounded-xl bg-white dark:bg-slate-950 border border-cyan-200 dark:border-slate-800 flex items-center justify-between">
                 <div>
-                  <span className="text-[10px] text-slate-400 block">IT Hub Password</span>
-                  <span className="font-mono font-bold text-emerald-400">{IT_ACCOUNT_DETAILS.password}</span>
+                  <span className="text-[10px] text-slate-500 dark:text-slate-400 block">IT Hub Password</span>
+                  <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400">{IT_ACCOUNT_DETAILS.password}</span>
                 </div>
                 <button
                   onClick={() => handleCopy(IT_ACCOUNT_DETAILS.password, 'it-pw')}
-                  className="p-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300 cursor-pointer"
+                  className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer"
                 >
-                  {copiedKey === 'it-pw' ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                  {copiedKey === 'it-pw' ? <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
                 </button>
               </div>
             </div>
           </div>
 
           {/* GitHub Pages & Firebase Authorized Domains Setup Card */}
-          <div className="p-4 rounded-2xl bg-slate-950 border border-amber-500/40 space-y-2.5 text-xs">
+          <div className="p-4 rounded-2xl bg-amber-50 dark:bg-slate-950 border border-amber-200 dark:border-amber-500/40 space-y-2.5 text-xs">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div className="font-bold text-amber-300 flex items-center gap-1.5">
-                <ShieldCheck className="w-4 h-4 text-amber-400" />
+              <div className="font-bold text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
+                <ShieldCheck className="w-4 h-4 text-amber-600 dark:text-amber-400" />
                 <span>GitHub Pages &amp; Firebase Authorized Domains Setup</span>
               </div>
-              <span className="font-mono text-[10px] text-slate-400">
+              <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400">
                 Firebase Project ID: commanding-gearbox-5w2pc
               </span>
             </div>
-            <p className="text-slate-300 leading-relaxed">
-              Portal Email/Password Sign-In, Staff Account Creation (&quot;I AGREE&quot;), and Google Email Cloud Sign-In work automatically on GitHub Pages via Firestore without domain popup restrictions. To also enable the 1-click Google OAuth Popup on GitHub Pages (<code className="text-amber-300">johndavedeleon005.github.io</code>), add your GitHub Pages domain to Firebase Authorized Domains:
+            <p className="text-slate-700 dark:text-slate-300 leading-relaxed">
+              Portal Email/Password Sign-In, Staff Account Creation (&quot;I AGREE&quot;), and Google Email Cloud Sign-In work automatically on GitHub Pages via Firestore without domain popup restrictions. To also enable the 1-click Google OAuth Popup on GitHub Pages (<code className="text-amber-700 dark:text-amber-300 font-semibold">johndavedeleon005.github.io</code>), add your GitHub Pages domain to Firebase Authorized Domains:
             </p>
             <div className="flex flex-wrap items-center gap-2 pt-1">
               <button
@@ -2069,10 +2399,10 @@ export const MasterAdminHubView: React.FC<MasterAdminHubViewProps> = ({
                     'gh-domain'
                   )
                 }
-                className="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-amber-300 font-mono font-bold text-xs flex items-center gap-1.5 cursor-pointer"
+                className="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-300 dark:border-slate-700 text-amber-800 dark:text-amber-300 font-mono font-bold text-xs flex items-center gap-1.5 cursor-pointer"
               >
                 {copiedKey === 'gh-domain' ? (
-                  <Check className="w-3.5 h-3.5 text-emerald-400" />
+                  <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                 ) : (
                   <Copy className="w-3.5 h-3.5" />
                 )}
@@ -2091,24 +2421,6 @@ export const MasterAdminHubView: React.FC<MasterAdminHubViewProps> = ({
         </div>
       )}
 
-      {/* Single Certificate Preview Modal when inspecting from Master Hub */}
-      {previewCert && (
-        <TrainingCertificateModal
-          isOpen={!!previewCert}
-          onClose={() => setPreviewCert(null)}
-          staffName={previewCert.staffName}
-          staffEmail={previewCert.staffEmail}
-          staffPosition={previewCert.staffPosition}
-          staffBranch={previewCert.staffBranch}
-          quizTitle={previewCert.quizTitle}
-          score={previewCert.score}
-          totalQuestions={previewCert.totalQuestions}
-          completedAt={previewCert.issuedAt}
-          serialCode={previewCert.serialCode}
-          verificationStatus={previewCert.status}
-          readOnlyPreview={true}
-        />
-      )}
     </div>
   );
 };
