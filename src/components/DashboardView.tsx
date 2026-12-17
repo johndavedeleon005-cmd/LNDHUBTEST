@@ -119,15 +119,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* Greeting Hero Banner */}
-      <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6 shadow-sm">
+      {/* Formal Executive Training Greeting Banner */}
+      <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-start gap-3.5 min-w-0">
-            <div className="w-12 h-12 rounded-xl overflow-hidden bg-slate-950 ring-1 ring-red-500/40 shrink-0">
+          <div className="flex items-start gap-4 min-w-0">
+            <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl overflow-hidden bg-slate-950 border border-amber-600/50 p-1 flex items-center justify-center shrink-0">
               <img
                 src="./assets/aistudio/JN_HOTPOT_LOGO_d76d212e.webp"
                 alt="Jiangnan Hotpot Logo"
-                className="w-full h-full object-cover"
+                className="w-full h-full object-contain rounded"
               />
             </div>
             <div className="min-w-0 space-y-1">
@@ -141,12 +141,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <span className="truncate">{staffBranch}</span>
               </div>
 
-              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white leading-tight">
+              <h1
+                className="font-editorial text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white leading-tight"
+                style={{ textWrap: 'balance' }}
+              >
                 Hi, {firstName}! Welcome back
               </h1>
 
-              <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed max-w-2xl">
-                {staffPosition} — access your Jiangnan Hotpot SOPs, Station Checklists, interactive training games, and Head Office certification review from one workspace.
+              <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed max-w-2xl">
+                {staffPosition} — review official Jiangnan Hotpot SOPs, complete station competency assessments, and track your Head Office certification readiness.
               </p>
             </div>
           </div>
@@ -158,7 +161,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               aria-label={
                 themeMode === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'
               }
-              className="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 text-xs font-semibold flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               {themeMode === 'dark' ? (
                 <>
@@ -167,7 +170,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 </>
               ) : (
                 <>
-                  <Moon className="w-4 h-4 text-slate-700" />
+                  <Moon className="w-4 h-4 text-slate-600" />
                   <span>Dark Mode</span>
                 </>
               )}
@@ -176,7 +179,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <button
               type="button"
               onClick={() => onNavigateTab('audit')}
-              className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 dark:hover:bg-red-500 text-white text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-sm"
+              className="px-4 py-2 rounded-lg bg-red-700 hover:bg-red-800 dark:hover:bg-red-600 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <GraduationCap className="w-4 h-4" />
               <span>{isExamReady ? 'View Review Quiz' : 'Start 50-Q Review Quiz'}</span>
@@ -185,18 +188,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </section>
 
-      {/* 4-Column KPI Summary Strip */}
+      {/* 4-Column Training Progress KPI Strip */}
       <section aria-label="Training Progress Summary" className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <button
           type="button"
           onClick={() => onNavigateTab('library')}
-          className="text-left p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-red-500/50 transition-colors cursor-pointer"
+          className="text-left p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-red-700/50 dark:hover:border-red-500/50 transition-colors cursor-pointer"
         >
-          <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-1.5">
+          <div className="flex items-center justify-between text-xs font-medium text-slate-500 dark:text-slate-400 mb-2">
             <span>Standards Library</span>
-            <BookOpen className="w-4 h-4 text-red-600 dark:text-red-400" />
+            <BookOpen className="w-4 h-4 text-slate-400" />
           </div>
-          <div className="text-2xl font-extrabold text-slate-900 dark:text-white font-mono tabular-nums">
+          <div className="text-2xl font-bold text-slate-900 dark:text-white font-mono tabular-nums">
             {documents.length}
           </div>
           <div className="text-xs text-slate-500 dark:text-slate-400 mt-1 truncate">
@@ -207,13 +210,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <button
           type="button"
           onClick={() => onNavigateTab('library')}
-          className="text-left p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-emerald-500/50 transition-colors cursor-pointer"
+          className="text-left p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-emerald-600/50 transition-colors cursor-pointer"
         >
-          <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-1.5">
-            <span>Documents Reviewed</span>
+          <div className="flex items-center justify-between text-xs font-medium text-slate-500 dark:text-slate-400 mb-2">
+            <span>Standards Reviewed</span>
             <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
           </div>
-          <div className="text-2xl font-extrabold text-slate-900 dark:text-white font-mono tabular-nums">
+          <div className="text-2xl font-bold text-slate-900 dark:text-white font-mono tabular-nums">
             {readDocIds.length}/{documents.length}
           </div>
           <div className="text-xs text-emerald-700 dark:text-emerald-400 font-semibold mt-1 tabular-nums">
@@ -224,13 +227,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <button
           type="button"
           onClick={onOpenBookmarksInLibrary}
-          className="text-left p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-amber-500/50 transition-colors cursor-pointer"
+          className="text-left p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-amber-600/50 transition-colors cursor-pointer"
         >
-          <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-1.5">
+          <div className="flex items-center justify-between text-xs font-medium text-slate-500 dark:text-slate-400 mb-2">
             <span>Saved Bookmarks</span>
             <Bookmark className="w-4 h-4 text-amber-600 dark:text-amber-400" />
           </div>
-          <div className="text-2xl font-extrabold text-slate-900 dark:text-white font-mono tabular-nums">
+          <div className="text-2xl font-bold text-slate-900 dark:text-white font-mono tabular-nums">
             {bookmarkedIds.length}
           </div>
           <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">
@@ -241,9 +244,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <button
           type="button"
           onClick={() => onNavigateTab('audit')}
-          className="text-left p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-amber-500/50 transition-colors cursor-pointer"
+          className="text-left p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-amber-600/50 transition-colors cursor-pointer"
         >
-          <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-1.5">
+          <div className="flex items-center justify-between text-xs font-medium text-slate-500 dark:text-slate-400 mb-2">
             <span>Head Office Exam</span>
             {isExamReady ? (
               <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
@@ -252,7 +255,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             )}
           </div>
           <div
-            className={`text-lg sm:text-xl font-extrabold leading-snug ${
+            className={`text-lg sm:text-xl font-bold leading-snug ${
               isExamReady
                 ? 'text-emerald-700 dark:text-emerald-400'
                 : 'text-amber-700 dark:text-amber-400'
@@ -268,15 +271,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </button>
       </section>
 
-      {/* Admin / Role Alerts (Master Pending Approvals or IT Hub shortcut) */}
+      {/* Admin / Role Notice */}
       {(isMasterAccount || isItAccount) && (
-        <section className="bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-500/40 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-xl bg-amber-100 dark:bg-amber-500/15 border border-amber-300 dark:border-amber-500/40 flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center shrink-0">
               {isMasterAccount ? (
                 <Crown className="w-5 h-5 text-amber-600 dark:text-amber-400" />
               ) : (
-                <Cpu className="w-5 h-5 text-cyan-600 dark:text-cyan-400" />
+                <Cpu className="w-5 h-5 text-slate-600 dark:text-slate-300" />
               )}
             </div>
             <div>
@@ -363,13 +366,19 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 className="w-full py-3 flex items-center justify-between gap-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 px-2 -mx-2 rounded-xl transition-colors cursor-pointer"
               >
                 <div className="flex items-center gap-3 min-w-0">
-                  <Gamepad2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                  <div className="w-7 h-7 rounded-lg bg-slate-900 border border-amber-500/40 p-0.5 flex items-center justify-center shrink-0">
+                    <img
+                      src="./assets/aistudio/JN_HOTPOT_LOGO_d76d212e.webp"
+                      alt="Jiangnan Hotpot Logo"
+                      className="w-full h-full object-contain rounded"
+                    />
+                  </div>
                   <div className="min-w-0">
                     <div className="text-sm font-semibold text-slate-900 dark:text-white">
-                      Spin the Wheel · Pop-Up Quiz
+                      BOH Food Safety Spin Assessment (Easy · Medium · Expert)
                     </div>
                     <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                      Category wheel with pop-up questions across all SOP data
+                      8-domain kitchen QA assessment with adjustable countdown timers &amp; scoring multipliers
                     </div>
                   </div>
                 </div>

@@ -346,21 +346,37 @@ export const StaffQuizAudit: React.FC<StaffQuizAuditProps> = ({
   };
 
   return (
-    <div className="space-y-4 pb-12 animate-fadeIn">
-      {/* Staff Profile & Head Office Certification Exam Readiness Status Card */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4 shadow-sm">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="space-y-1">
-            <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <User className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0" />
-              <span>All-SOP 50-Question Review Quiz</span>
-            </h2>
-            <p className="text-xs text-slate-600 dark:text-slate-400">
-              Comprehensive review covering all {distinctDocCodesCount} active SOPs, Food Safety Policies, Station Checklists, and RA 10611 standards. Complete all 50 questions to become{' '}
-              <span className="text-emerald-700 dark:text-emerald-300 font-semibold">
-                Ready for Certification Exam from Head Office
-              </span>.
-            </p>
+    <div className="space-y-6 pb-12 animate-fadeIn">
+      {/* Formal Pre-Certification Assessment Header & Trainee Dossier */}
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-6 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-3.5 min-w-0">
+            <div className="w-12 h-12 rounded-lg overflow-hidden bg-slate-950 border border-amber-600/50 p-1 flex items-center justify-center shrink-0">
+              <img
+                src="./assets/aistudio/JN_HOTPOT_LOGO_d76d212e.webp"
+                alt="Jiangnan Hotpot Logo"
+                className="w-full h-full object-contain rounded-sm"
+              />
+            </div>
+            <div className="space-y-1 min-w-0">
+              <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 flex-wrap">
+                <span className="font-semibold text-red-700 dark:text-red-400">
+                  Jiangnan Hotpot Academy
+                </span>
+                <span aria-hidden="true">·</span>
+                <span className="font-mono tabular-nums">50 Questions · {distinctDocCodesCount} Controlled SOPs</span>
+              </div>
+              <h2 className="font-editorial text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
+                All-SOP Pre-Certification Review Quiz
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed max-w-2xl">
+                Comprehensive assessment covering all active SOPs, Food Safety Policies, Station Checklists, and RA 10611 standards. Complete all 50 questions to achieve{' '}
+                <span className="text-emerald-700 dark:text-emerald-400 font-semibold">
+                  Ready for Certification Exam from Head Office
+                </span>{' '}
+                status.
+              </p>
+            </div>
           </div>
 
           <div className="flex items-center gap-2 shrink-0 flex-wrap">
@@ -368,38 +384,38 @@ export const StaffQuizAudit: React.FC<StaffQuizAuditProps> = ({
               <button
                 type="button"
                 onClick={onOpenMasterHub}
-                className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+                className="px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-950 font-semibold text-xs flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
               >
                 <ShieldCheck className="w-3.5 h-3.5" />
-                <span>View Staff Exam Readiness in Master Hub</span>
+                <span>Staff Readiness Roster</span>
               </button>
             )}
           </div>
         </div>
 
-        {/* Staff Info Row */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-          <div className="bg-slate-50 dark:bg-slate-950/90 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2.5">
-            <span className="text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
-              Staff Name
+        {/* Structured Trainee Dossier Strip */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-slate-200 dark:divide-slate-800 pt-4 border-t border-slate-200 dark:border-slate-800 text-xs">
+          <div className="py-2 sm:py-0 sm:pr-4">
+            <span className="text-slate-500 dark:text-slate-400 block">
+              Trainee Name
             </span>
-            <span className="font-bold text-slate-900 dark:text-white truncate block mt-0.5">
+            <span className="text-sm font-semibold text-slate-900 dark:text-white truncate block mt-0.5">
               {staffName || 'Staff Member'}
             </span>
           </div>
-          <div className="bg-slate-50 dark:bg-slate-950/90 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2.5">
-            <span className="text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
+          <div className="py-2 sm:py-0 sm:px-4">
+            <span className="text-slate-500 dark:text-slate-400 block">
               Position / Designation
             </span>
-            <span className="font-bold text-amber-700 dark:text-amber-300 truncate block mt-0.5">
+            <span className="text-sm font-semibold text-slate-900 dark:text-white truncate block mt-0.5">
               {staffPosition || 'Restaurant Staff'}
             </span>
           </div>
-          <div className="bg-slate-50 dark:bg-slate-950/90 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2.5">
-            <span className="text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
+          <div className="py-2 sm:py-0 sm:pl-4">
+            <span className="text-slate-500 dark:text-slate-400 block">
               Assigned Branch
             </span>
-            <span className="font-semibold text-slate-800 dark:text-slate-200 truncate block mt-0.5">
+            <span className="text-sm font-semibold text-slate-800 dark:text-slate-200 truncate block mt-0.5">
               {staffBranch || 'Jiangnan Hotpot'}
             </span>
           </div>

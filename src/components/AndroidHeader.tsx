@@ -7,7 +7,6 @@ import {
   Monitor,
   Search,
   Bookmark,
-  Lock,
   GraduationCap,
   X,
   ChevronRight,
@@ -207,206 +206,173 @@ export const AndroidHeader: React.FC<AndroidHeaderProps> = ({
   return (
     <header
       ref={dropdownRef}
-      className="sticky top-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100 shadow-sm select-none transition-colors"
+      className="sticky top-0 z-40 bg-white dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100 select-none transition-colors"
     >
-      {/* Android Native Status Bar */}
-      <div className="flex items-center justify-between px-4 py-1 text-xs text-slate-500 dark:text-slate-400 font-mono tracking-tight border-b border-slate-200/70 dark:border-slate-800/40">
-        <span className="font-semibold text-slate-700 dark:text-slate-300">{time || '09:41'}</span>
-        <div className="flex items-center gap-1.5 text-[11px]">
-          <span className="px-1 py-0.2 rounded bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-800/40 font-sans text-[10px] font-semibold">
-            L&D 5G
-          </span>
-          <Wifi className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
-          <div className="flex items-center gap-0.5">
-            <span className="text-[10px]">98%</span>
-            <Battery className="w-4 h-4 text-emerald-600 dark:text-emerald-400 fill-emerald-500/20 dark:fill-emerald-400/20" />
+      {/* Simulated Mobile Status Bar — ONLY shown when Phone Frame preview is explicitly active */}
+      {isPhoneFrame && (
+        <div className="flex items-center justify-between px-4 py-1 text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums border-b border-slate-200/70 dark:border-slate-800/60">
+          <span className="font-semibold text-slate-700 dark:text-slate-300">{time || '09:41'}</span>
+          <div className="flex items-center gap-1.5 text-[11px]">
+            <Wifi className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
+            <div className="flex items-center gap-0.5">
+              <span className="text-[10px]">98%</span>
+              <Battery className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+            </div>
           </div>
         </div>
-      </div>
+      )}
 
-      {/* Main App Bar */}
-      <div className="px-4 py-2.5 flex items-center justify-between gap-3">
-        {/* Brand identity */}
-        <div
+      {/* Main Formal Corporate Top Bar */}
+      <div className="px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+        {/* Zone 1: Brand Lockup */}
+        <button
+          type="button"
           onClick={onOpenWelcomeModal}
-          className={`flex items-center gap-2.5 min-w-0 ${
-            onOpenWelcomeModal ? 'cursor-pointer hover:opacity-90 transition-opacity' : ''
-          }`}
-          title="Click to view Learning and Development Training Hub & Team Info"
+          className="flex items-center gap-3 min-w-0 text-left hover:opacity-90 transition-opacity cursor-pointer shrink-0"
+          title="About Jiangnan Hotpot Learning & Development Academy"
         >
-          <div className="w-9 h-9 rounded-xl overflow-hidden bg-black flex items-center justify-center shadow-lg shadow-red-950/30 dark:shadow-red-950/60 ring-1 ring-red-500/50 flex-shrink-0">
+          <div className="w-9 h-9 rounded-lg overflow-hidden bg-slate-950 border border-amber-600/50 p-0.5 flex items-center justify-center shrink-0">
             <img
               src="./assets/aistudio/JN_HOTPOT_LOGO_d76d212e.webp"
               alt="Jiangnan Hotpot Logo"
-              className="w-full h-full object-cover"
+              className="w-full h-full object-contain rounded-sm"
             />
           </div>
           <div className="min-w-0">
-            <div className="flex items-center gap-1.5">
-              <span className="text-sm font-extrabold tracking-tight text-slate-900 dark:text-white truncate">
-                JIANGNAN HOTPOT
-              </span>
-              <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 dark:bg-amber-900/80 text-amber-800 dark:text-amber-200 border border-amber-300 dark:border-amber-600/50">
-                L&D
-              </span>
-              <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-50 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700/50 flex items-center gap-1">
-                <Lock className="w-2.5 h-2.5 text-amber-600 dark:text-amber-400" />
-                <span>Confidential</span>
-              </span>
+            <div className="font-editorial text-sm sm:text-base font-bold tracking-tight text-slate-900 dark:text-white whitespace-nowrap truncate">
+              Jiangnan Hotpot Academy
             </div>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-              L&D Training Hub • Internal Only
-            </p>
+            <div className="text-[11px] text-slate-500 dark:text-slate-400 whitespace-nowrap truncate">
+              Imperial Kitchen Group · Food Safety &amp; L&amp;D
+            </div>
           </div>
-        </div>
+        </button>
 
-        {/* Action icons */}
-        <div className="flex items-center gap-1.5 flex-shrink-0">
-          {/* Quick-Access Search Trigger Pill */}
+        {/* Zone 2 & 3: Restrained Corporate Utility Controls */}
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           {showQuickSearch && (
             <button
+              type="button"
               onClick={() => setIsQuickSearchOpen((prev) => !prev)}
-              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-full border text-xs font-semibold transition-all active:scale-95 cursor-pointer ${
+              className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 isQuickSearchOpen
-                  ? 'bg-red-600 text-white border-red-500 shadow-md'
-                  : 'bg-slate-100 dark:bg-slate-800/90 hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+                  ? 'bg-red-700 text-white border-red-700'
+                  : 'bg-slate-50 dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-800'
               }`}
-              title="Quick-access search for related documents (Ctrl+K)"
+              title="Search Standards & SOPs (Ctrl+K)"
             >
-              <Search className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-              <span className="hidden sm:inline">Quick Search</span>
+              <Search className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
+              <span className="hidden sm:inline">Search SOPs</span>
+              <span className="hidden lg:inline font-mono text-[10px] text-slate-400 dark:text-slate-500">
+                ⌘K
+              </span>
             </button>
           )}
 
-          {/* Light / Dark Mode Switch */}
           {onToggleTheme && (
             <button
               type="button"
               onClick={onToggleTheme}
               title={themeMode === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
               aria-label={themeMode === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-              className="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
               {themeMode === 'dark' ? (
-                <Sun className="w-3.5 h-3.5 text-amber-400" />
+                <Sun className="w-3.5 h-3.5 text-amber-500" />
               ) : (
-                <Moon className="w-3.5 h-3.5 text-slate-700" />
+                <Moon className="w-3.5 h-3.5 text-slate-600" />
               )}
-              <span className="hidden md:inline">
+              <span className="hidden xl:inline">
                 {themeMode === 'dark' ? 'Light' : 'Dark'}
               </span>
             </button>
           )}
 
-          {/* L&D Training Hub & Team Info */}
-          {onOpenWelcomeModal && (
-            <button
-              onClick={onOpenWelcomeModal}
-              title="Welcome to Learning and Development Training Hub & Team Info"
-              className="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-amber-50 dark:bg-amber-500/10 border border-amber-300 dark:border-amber-500/30 hover:border-amber-400 text-amber-800 dark:text-amber-300 text-xs font-semibold active:scale-95 transition-all cursor-pointer"
-            >
-              <GraduationCap className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-              <span className="hidden sm:inline">L&D Hub</span>
-            </button>
-          )}
-
-          {/* L&D Virtual Support Assistant */}
-          {showAiAssistant && (
-            <button
-              onClick={onOpenAssistant}
-              title="L&D Virtual Support"
-              className="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-gradient-to-r from-red-50 to-amber-50 dark:from-red-600/20 dark:to-amber-600/20 border border-red-200 dark:border-red-500/30 hover:border-red-400 text-red-700 dark:text-red-300 text-xs font-semibold active:scale-95 transition-all whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <Sparkles className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 animate-pulse" />
-              <span className="hidden sm:inline">L&D Virtual Support</span>
-            </button>
-          )}
-
-          {/* Bookmarks */}
           {showBookmarks && (
             <button
+              type="button"
               onClick={onBookmarksClick}
-              className="p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 relative active:scale-90 transition-all cursor-pointer"
-              title="Bookmarked documents"
+              className="relative p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 border border-transparent hover:border-slate-200 dark:hover:border-slate-700 text-slate-600 dark:text-slate-300 transition-colors cursor-pointer shrink-0"
+              title="Saved Bookmarks"
             >
               <Bookmark className="w-4 h-4" />
               {bookmarksCount > 0 && (
-                <span className="absolute top-1 right-1 w-4 h-4 bg-amber-500 text-slate-950 text-[10px] font-black rounded-full flex items-center justify-center">
+                <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 bg-red-700 text-white text-[10px] font-mono font-semibold tabular-nums rounded flex items-center justify-center">
                   {bookmarksCount}
                 </span>
               )}
             </button>
           )}
 
-          {/* Master Account Hub Button */}
-          {isMaster && onOpenMasterHub && (
+          {showAiAssistant && (
             <button
-              onClick={onOpenMasterHub}
-              title="Open Master Account Upload, Head Office Exam Readiness & Staff Approval Hub"
-              className="relative flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-amber-300 text-slate-950 text-xs font-black shadow-md shadow-amber-500/20 ring-1 ring-amber-200/60 active:scale-95 transition-all cursor-pointer whitespace-nowrap shrink-0"
+              type="button"
+              onClick={onOpenAssistant}
+              title="L&D Policy Support"
+              className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <Crown className="w-3.5 h-3.5 text-slate-950 shrink-0" />
-              <span>Master Hub</span>
-              {pendingApprovalsCount > 0 && (
-                <span className="px-1.5 py-0.2 rounded-full bg-red-600 text-white text-[10px] font-black">
-                  {pendingApprovalsCount}
-                </span>
-              )}
+              <Sparkles className="w-3.5 h-3.5 text-amber-600 dark:text-amber-500" />
+              <span>Support</span>
             </button>
           )}
 
-          {/* IT Hub Account Button */}
-          {(isIt || isMaster) && onOpenItHub && (
+          {onOpenWelcomeModal && (
             <button
-              onClick={onOpenItHub}
-              title="Open IT Hub Console (Add/Remove App Features, Edit Branch List & Positions, Troubleshooting)"
-              className="relative flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-gradient-to-r from-cyan-400 to-cyan-300 hover:from-cyan-300 hover:to-cyan-200 text-slate-950 text-xs font-black shadow-md shadow-cyan-500/20 ring-1 ring-cyan-200/60 active:scale-95 transition-all cursor-pointer whitespace-nowrap shrink-0"
+              type="button"
+              onClick={onOpenWelcomeModal}
+              title="About L&D Academy & Confidentiality Notice"
+              className="hidden xl:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <Cpu className="w-3.5 h-3.5 text-slate-950 shrink-0" />
-              <span>IT Hub</span>
+              <GraduationCap className="w-3.5 h-3.5 text-red-700 dark:text-red-400" />
+              <span>Academy Info</span>
             </button>
           )}
+
+          <div className="hidden sm:block h-5 w-px bg-slate-200 dark:bg-slate-800 mx-0.5" aria-hidden="true" />
 
           {currentUser && onOpenAuthModal && (
             <button
+              type="button"
               onClick={onOpenAuthModal}
-              className="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 text-xs font-bold transition-all cursor-pointer"
-              title={`Signed in as ${currentUser.displayName} (${currentUser.position}) — Click to Log In / Switch Account`}
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-100 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              title={`Signed in as ${currentUser.displayName} (${currentUser.position})`}
             >
-              <UserCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-              <span className="max-w-[100px] truncate hidden sm:inline">
+              <UserCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <span className="max-w-[110px] truncate hidden sm:inline">
                 {currentUser.displayName.split(' ')[0]}
               </span>
-              <span className="sm:hidden">Account</span>
+              <span className="sm:hidden">Profile</span>
             </button>
           )}
 
           {currentUser && onSignOut ? (
             <button
+              type="button"
               onClick={onSignOut}
-              className="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-red-50 dark:bg-red-950/80 hover:bg-red-100 dark:hover:bg-red-900 border border-red-200 dark:border-red-700/70 text-red-700 dark:text-red-200 text-xs font-bold transition-all cursor-pointer"
-              title={`Log out (${currentUser.email})`}
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/50 border border-slate-200 dark:border-slate-800 hover:border-red-300 dark:hover:border-red-800 text-slate-700 dark:text-slate-300 hover:text-red-700 dark:hover:text-red-300 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              title={`Sign out (${currentUser.email})`}
             >
               <LogOut className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Log Out</span>
+              <span className="hidden md:inline">Sign Out</span>
             </button>
           ) : (
             onOpenAuthModal && (
               <button
+                type="button"
                 onClick={onOpenAuthModal}
-                className="px-2.5 py-1.5 rounded-full bg-amber-500 text-slate-950 text-xs font-black cursor-pointer"
+                className="px-3 py-1.5 rounded-lg bg-red-700 hover:bg-red-800 text-white text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
               >
-                Log In
+                Sign In
               </button>
             )
           )}
 
-          {/* Desktop Frame Switcher */}
           {showPhoneToggle && (
             <button
+              type="button"
               onClick={togglePhoneFrame}
-              className="hidden md:flex items-center justify-center p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 transition-all cursor-pointer"
-              title={isPhoneFrame ? 'Switch to Full Width View' : 'Simulate Android Phone Frame'}
+              className="hidden md:flex items-center justify-center p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 transition-colors cursor-pointer shrink-0"
+              title={isPhoneFrame ? 'Switch to Desktop Workspace' : 'Preview Mobile Layout'}
             >
               {isPhoneFrame ? <Monitor className="w-4 h-4" /> : <Smartphone className="w-4 h-4" />}
             </button>
@@ -414,15 +380,14 @@ export const AndroidHeader: React.FC<AndroidHeaderProps> = ({
         </div>
       </div>
 
-      {/* Persistent Master Account Control Bar (Always Visible for Master Accounts Across All Tabs) */}
+      {/* Formal Master Administrator Utility Strip */}
       {isMaster && onOpenMasterHub && (
-        <div className="px-4 py-1.5 bg-gradient-to-r from-amber-50 via-white to-amber-50 dark:from-amber-950/95 dark:via-slate-900 dark:to-amber-950/90 border-t border-amber-200 dark:border-amber-500/40 flex items-center justify-between gap-2 overflow-x-auto no-scrollbar">
-          <div className="flex items-center gap-1.5 shrink-0">
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-500 text-slate-950 text-[10px] font-black uppercase tracking-wider">
-              <Crown className="w-3 h-3 text-slate-950" />
-              <span>Master Account</span>
-            </span>
-            <span className="text-[11px] font-bold text-amber-900 dark:text-amber-200 hidden md:inline truncate max-w-[200px]">
+        <div className="px-4 sm:px-6 py-2 bg-slate-50 dark:bg-slate-900/90 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 overflow-x-auto no-scrollbar">
+          <div className="flex items-center gap-2 text-xs shrink-0">
+            <Crown className="w-3.5 h-3.5 text-amber-600 dark:text-amber-500 shrink-0" />
+            <span className="font-semibold text-slate-900 dark:text-white">Administrator</span>
+            <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">·</span>
+            <span className="text-slate-500 dark:text-slate-400 hidden md:inline truncate max-w-[200px]">
               {currentUser?.displayName}
             </span>
           </div>
@@ -431,14 +396,14 @@ export const AndroidHeader: React.FC<AndroidHeaderProps> = ({
             <button
               type="button"
               onClick={onOpenMasterHub}
-              className={`px-2.5 py-1 rounded-lg text-[11px] font-black flex items-center gap-1 transition-all cursor-pointer ${
+              className={`px-2.5 py-1 rounded-md text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 activeTab === 'master'
-                  ? 'bg-amber-400 text-slate-950 shadow-sm'
-                  : 'bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 dark:bg-amber-500/20 dark:hover:bg-amber-500/30 dark:text-amber-200 dark:border-amber-500/50'
+                  ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-950'
+                  : 'text-slate-700 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800'
               }`}
             >
-              <Crown className="w-3 h-3" />
-              <span>Master Hub</span>
+              <Crown className="w-3.5 h-3.5" />
+              <span>Master Console</span>
             </button>
 
             <button
@@ -446,9 +411,9 @@ export const AndroidHeader: React.FC<AndroidHeaderProps> = ({
               onClick={() =>
                 onOpenMasterHubSection ? onOpenMasterHubSection('readiness') : onOpenMasterHub()
               }
-              className="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 dark:bg-emerald-950/90 dark:hover:bg-emerald-900 dark:text-emerald-300 dark:border-emerald-600/50 text-[11px] font-bold flex items-center gap-1 transition-all cursor-pointer whitespace-nowrap shrink-0"
+              className="px-2.5 py-1 rounded-md text-slate-700 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800 text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
-              <ClipboardCheck className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+              <ClipboardCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
               <span>Exam Readiness</span>
             </button>
 
@@ -457,13 +422,13 @@ export const AndroidHeader: React.FC<AndroidHeaderProps> = ({
               onClick={() =>
                 onOpenMasterHubSection ? onOpenMasterHubSection('approvals') : onOpenMasterHub()
               }
-              className="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 text-amber-800 border border-amber-300 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-amber-300 dark:border-amber-500/40 text-[11px] font-bold flex items-center gap-1 transition-all cursor-pointer"
+              className="px-2.5 py-1 rounded-md text-slate-700 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800 text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
-              <UserCheck className="w-3 h-3 text-amber-600 dark:text-amber-400" />
-              <span>Staff Approvals</span>
+              <UserCheck className="w-3.5 h-3.5 text-amber-600 dark:text-amber-500" />
+              <span>Approvals</span>
               {pendingApprovalsCount > 0 && (
-                <span className="px-1.5 py-0.2 rounded-full bg-red-600 text-white text-[9px] font-black">
-                  {pendingApprovalsCount}
+                <span className="font-mono text-[11px] font-bold text-red-700 dark:text-red-400 tabular-nums">
+                  ({pendingApprovalsCount})
                 </span>
               )}
             </button>
@@ -473,10 +438,10 @@ export const AndroidHeader: React.FC<AndroidHeaderProps> = ({
               onClick={() =>
                 onOpenMasterHubSection ? onOpenMasterHubSection('uploader') : onOpenMasterHub()
               }
-              className="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 dark:border-slate-700 text-[11px] font-bold flex items-center gap-1 transition-all cursor-pointer"
+              className="px-2.5 py-1 rounded-md text-slate-700 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800 text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
-              <Upload className="w-3 h-3 text-amber-600 dark:text-amber-400" />
-              <span>Upload SOPs &amp; Checklists</span>
+              <Upload className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
+              <span>Upload SOPs</span>
             </button>
 
             <button
@@ -484,39 +449,38 @@ export const AndroidHeader: React.FC<AndroidHeaderProps> = ({
               onClick={() =>
                 onOpenMasterHubSection ? onOpenMasterHubSection('credentials') : onOpenMasterHub()
               }
-              className="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 dark:border-slate-700 text-[11px] font-bold flex items-center gap-1 transition-all cursor-pointer"
+              className="hidden sm:flex px-2.5 py-1 rounded-md text-slate-700 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800 text-xs font-medium items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
-              <KeyRound className="w-3 h-3 text-amber-600 dark:text-amber-400" />
-              <span className="hidden sm:inline">Master Credentials</span>
+              <KeyRound className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
+              <span>Credentials</span>
             </button>
 
             {onOpenItHub && (
               <button
                 type="button"
                 onClick={onOpenItHub}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-black flex items-center gap-1 transition-all cursor-pointer ${
+                className={`px-2.5 py-1 rounded-md text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                   activeTab === 'it'
-                    ? 'bg-cyan-400 text-slate-950 shadow-sm'
-                    : 'bg-cyan-50 hover:bg-cyan-100 text-cyan-800 border border-cyan-300 dark:bg-cyan-950/90 dark:hover:bg-cyan-900 dark:text-cyan-300 dark:border-cyan-500/50'
+                    ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-950'
+                    : 'text-slate-700 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800'
                 }`}
               >
-                <Cpu className="w-3 h-3" />
-                <span>IT Hub</span>
+                <Cpu className="w-3.5 h-3.5" />
+                <span>IT Console</span>
               </button>
             )}
           </div>
         </div>
       )}
 
-      {/* Persistent IT Hub Account Control Bar (Always Visible for IT Hub Accounts Across All Tabs) */}
-      {isIt && onOpenItHub && (
-        <div className="px-4 py-1.5 bg-gradient-to-r from-cyan-50 via-white to-cyan-50 dark:from-cyan-950/95 dark:via-slate-900 dark:to-cyan-950/90 border-t border-cyan-200 dark:border-cyan-500/40 flex items-center justify-between gap-2 overflow-x-auto no-scrollbar">
-          <div className="flex items-center gap-1.5 shrink-0">
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-cyan-500 text-slate-950 text-[10px] font-black uppercase tracking-wider">
-              <Cpu className="w-3 h-3 text-slate-950" />
-              <span>IT Hub Account</span>
-            </span>
-            <span className="text-[11px] font-bold text-cyan-900 dark:text-cyan-200 hidden md:inline truncate max-w-[200px]">
+      {/* Formal IT Administrator Utility Strip */}
+      {isIt && !isMaster && onOpenItHub && (
+        <div className="px-4 sm:px-6 py-2 bg-slate-50 dark:bg-slate-900/90 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 overflow-x-auto no-scrollbar">
+          <div className="flex items-center gap-2 text-xs shrink-0">
+            <Cpu className="w-3.5 h-3.5 text-slate-600 dark:text-slate-400 shrink-0" />
+            <span className="font-semibold text-slate-900 dark:text-white">IT Administration</span>
+            <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">·</span>
+            <span className="text-slate-500 dark:text-slate-400 hidden md:inline truncate max-w-[200px]">
               {currentUser?.displayName}
             </span>
           </div>
@@ -527,10 +491,10 @@ export const AndroidHeader: React.FC<AndroidHeaderProps> = ({
               onClick={() =>
                 onOpenItHubSection ? onOpenItHubSection('features') : onOpenItHub()
               }
-              className="px-2.5 py-1 rounded-lg bg-cyan-100 hover:bg-cyan-200 text-cyan-900 border border-cyan-300 dark:bg-cyan-500/20 dark:hover:bg-cyan-500/30 dark:text-cyan-200 dark:border-cyan-500/50 text-[11px] font-bold flex items-center gap-1 transition-all cursor-pointer"
+              className="px-2.5 py-1 rounded-md text-slate-700 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800 text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
-              <Sliders className="w-3 h-3 text-cyan-700 dark:text-cyan-300" />
-              <span>Add / Remove Features</span>
+              <Sliders className="w-3.5 h-3.5" />
+              <span>Portal Features</span>
             </button>
 
             <button
@@ -538,10 +502,10 @@ export const AndroidHeader: React.FC<AndroidHeaderProps> = ({
               onClick={() =>
                 onOpenItHubSection ? onOpenItHubSection('branches') : onOpenItHub()
               }
-              className="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 text-cyan-800 border border-cyan-300 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-cyan-300 dark:border-cyan-500/40 text-[11px] font-bold flex items-center gap-1 transition-all cursor-pointer"
+              className="px-2.5 py-1 rounded-md text-slate-700 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800 text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
-              <Building2 className="w-3 h-3 text-cyan-600 dark:text-cyan-400" />
-              <span>Edit Branch List</span>
+              <Building2 className="w-3.5 h-3.5" />
+              <span>Branches</span>
             </button>
 
             <button
@@ -549,10 +513,10 @@ export const AndroidHeader: React.FC<AndroidHeaderProps> = ({
               onClick={() =>
                 onOpenItHubSection ? onOpenItHubSection('positions') : onOpenItHub()
               }
-              className="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 text-amber-800 border border-amber-300 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-amber-300 dark:border-amber-500/40 text-[11px] font-bold flex items-center gap-1 transition-all cursor-pointer"
+              className="px-2.5 py-1 rounded-md text-slate-700 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800 text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
-              <Briefcase className="w-3 h-3 text-amber-600 dark:text-amber-400" />
-              <span>Edit Branch Positions</span>
+              <Briefcase className="w-3.5 h-3.5" />
+              <span>Positions</span>
             </button>
 
             <button
@@ -560,82 +524,84 @@ export const AndroidHeader: React.FC<AndroidHeaderProps> = ({
               onClick={() =>
                 onOpenItHubSection ? onOpenItHubSection('troubleshooting') : onOpenItHub()
               }
-              className="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 text-emerald-800 border border-emerald-300 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-emerald-300 dark:border-emerald-500/40 text-[11px] font-bold flex items-center gap-1 transition-all cursor-pointer"
+              className="px-2.5 py-1 rounded-md text-slate-700 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800 text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
-              <Wrench className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
-              <span>IT Troubleshooting</span>
+              <Wrench className="w-3.5 h-3.5" />
+              <span>Diagnostics</span>
             </button>
           </div>
         </div>
       )}
 
-      {/* Expandable Quick-Access Related Documents Search Bar & Live Results */}
+      {/* Expandable Quick-Access Related Documents Search Panel */}
       {isQuickSearchOpen && showQuickSearch && (
-        <div className="px-4 pb-3 pt-1 bg-white/98 dark:bg-slate-900/98 border-t border-slate-200 dark:border-slate-800/80 shadow-2xl animate-in slide-in-from-top-1 duration-150">
+        <div className="px-4 sm:px-6 pb-4 pt-3 bg-white dark:bg-slate-950 border-t border-slate-200 dark:border-slate-800 shadow-lg">
           <div className="relative">
-            <Search className="w-4 h-4 text-amber-600 dark:text-amber-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               ref={searchInputRef}
               type="text"
               value={quickQuery}
               onChange={(e) => setQuickQuery(e.target.value)}
-              placeholder="Quick-access search for related SOPs, policies, RA 10611, keywords..."
-              className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 focus:border-amber-500 rounded-xl pl-10 pr-20 py-2.5 text-xs sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none transition-colors"
+              placeholder="Search official SOP codes, policies, RA 10611, or kitchen standards..."
+              className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 focus:border-red-700 dark:focus:border-red-500 rounded-lg pl-10 pr-20 py-2.5 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none transition-colors"
             />
             <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
               {quickQuery && (
                 <button
+                  type="button"
                   onClick={() => setQuickQuery('')}
-                  className="p-1 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                  className="p-1 rounded hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 cursor-pointer"
                   title="Clear search"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
               )}
               <button
+                type="button"
                 onClick={() => setIsQuickSearchOpen(false)}
-                className="px-2 py-1 rounded-lg bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-[10px] font-bold text-slate-700 dark:text-slate-300"
+                className="px-2 py-1 rounded bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-[11px] font-mono font-medium text-slate-700 dark:text-slate-300 cursor-pointer"
               >
-                ESC
+                Esc
               </button>
             </div>
           </div>
 
-          {/* Quick-Access Topic Filter Chips */}
-          <div className="flex items-center gap-1.5 overflow-x-auto py-2 no-scrollbar">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 flex-shrink-0 mr-1">
-              Quick Topics:
+          <div className="flex items-center gap-1.5 overflow-x-auto py-2.5 no-scrollbar">
+            <span className="text-xs font-medium text-slate-500 dark:text-slate-400 shrink-0 mr-1">
+              Suggested:
             </span>
             {quickTags.map((tag) => (
               <button
                 key={tag}
+                type="button"
                 onClick={() => setQuickQuery(tag.replace(/^SOP#\d+\s*/, ''))}
-                className="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-red-50 text-slate-700 hover:text-red-700 border border-slate-200 hover:border-red-300 dark:bg-slate-800/90 dark:hover:bg-red-950/80 dark:text-slate-300 dark:hover:text-amber-300 dark:border-slate-700 dark:hover:border-amber-600/50 text-[10px] font-semibold whitespace-nowrap transition-colors"
+                className="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-900 dark:hover:bg-slate-800 dark:text-slate-300 border border-slate-200 dark:border-slate-800 text-xs font-medium whitespace-nowrap transition-colors cursor-pointer"
               >
                 {tag}
               </button>
             ))}
           </div>
 
-          {/* Live Related Documents List */}
-          <div className="mt-1 max-h-72 overflow-y-auto divide-y divide-slate-200 dark:divide-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950/90">
-            <div className="px-3 py-1.5 bg-slate-50 dark:bg-slate-900/90 flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              <span className="flex items-center gap-1.5">
-                <Layers className="w-3 h-3 text-amber-600 dark:text-amber-400" />
+          <div className="mt-1 max-h-72 overflow-y-auto divide-y divide-slate-200 dark:divide-slate-800 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950">
+            <div className="px-3.5 py-2 bg-slate-50 dark:bg-slate-900 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+              <span className="flex items-center gap-1.5 font-medium">
+                <Layers className="w-3.5 h-3.5 text-slate-400" />
                 {quickQuery.trim()
-                  ? `Matching & Related Documents (${quickSearchResults.length})`
+                  ? `Matching Documents (${quickSearchResults.length})`
                   : activeDoc
-                  ? `Related to ${activeDoc.code}: ${activeDoc.title}`
-                  : 'Featured & Related Compliance Documents'}
+                  ? `Related to ${activeDoc.code}`
+                  : 'Core Compliance Documents'}
               </span>
               <button
+                type="button"
                 onClick={() => {
                   setIsQuickSearchOpen(false);
                   onSearchClick();
                 }}
-                className="text-amber-700 dark:text-amber-400 hover:underline normal-case font-semibold"
+                className="text-red-700 dark:text-amber-400 hover:underline font-semibold cursor-pointer"
               >
-                Open Full Library Search
+                Open Full Library
               </button>
             </div>
 
@@ -643,39 +609,38 @@ export const AndroidHeader: React.FC<AndroidHeaderProps> = ({
               quickSearchResults.map((doc) => (
                 <button
                   key={doc.id}
+                  type="button"
                   onClick={() => {
                     if (onSelectDoc) {
                       onSelectDoc(doc);
                     }
                     setIsQuickSearchOpen(false);
                   }}
-                  className="w-full text-left px-3 py-2.5 hover:bg-slate-50 dark:hover:bg-slate-900/90 transition-colors flex items-center justify-between gap-3 group"
+                  className="w-full text-left px-3.5 py-2.5 hover:bg-slate-50 dark:hover:bg-slate-900 transition-colors flex items-center justify-between gap-3 group cursor-pointer"
                 >
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5 mb-0.5">
-                      <span className="font-mono text-[10px] font-bold px-1.5 py-0.2 rounded bg-red-50 text-red-700 border border-red-200 dark:bg-red-950 dark:text-red-300 dark:border-red-800/60">
+                    <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 mb-0.5">
+                      <span className="font-mono font-semibold text-red-700 dark:text-red-400">
                         {doc.code}
                       </span>
-                      <span className="text-[9px] font-bold uppercase px-1.5 py-0.2 rounded bg-amber-50 text-amber-800 border border-amber-200 dark:bg-slate-800 dark:text-amber-300 dark:border-slate-700">
-                        {doc.type}
-                      </span>
-                      <span className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
-                        {doc.category}
-                      </span>
+                      <span aria-hidden="true">·</span>
+                      <span className="capitalize">{doc.type}</span>
+                      <span aria-hidden="true">·</span>
+                      <span className="truncate">{doc.category}</span>
                     </div>
-                    <div className="text-xs font-bold text-slate-900 dark:text-slate-100 group-hover:text-red-700 dark:group-hover:text-amber-300 transition-colors truncate">
+                    <div className="text-sm font-semibold text-slate-900 dark:text-slate-100 group-hover:text-red-700 dark:group-hover:text-amber-300 transition-colors truncate">
                       {doc.title}
                     </div>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                    <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
                       {doc.summary}
                     </p>
                   </div>
-                  <ChevronRight className="w-4 h-4 text-slate-400 dark:text-slate-500 group-hover:text-amber-600 dark:group-hover:text-amber-400 flex-shrink-0 transition-transform group-hover:translate-x-0.5" />
+                  <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-red-700 dark:group-hover:text-amber-400 shrink-0" />
                 </button>
               ))
             ) : (
               <div className="p-4 text-center text-xs text-slate-500 dark:text-slate-400">
-                No matching documents found for "{quickQuery}". Try searching by code (e.g. RA 10611, SOP#001, IKQAP#003) or topic.
+                No matching standards found for &quot;{quickQuery}&quot;. Try searching by code (e.g. RA 10611, SOP#001, IKQAP#003) or topic.
               </div>
             )}
           </div>

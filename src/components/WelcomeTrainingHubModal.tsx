@@ -87,59 +87,55 @@ export const WelcomeTrainingHubModal: React.FC<WelcomeTrainingHubModalProps> = (
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Header Banner */}
-        <div className="relative bg-gradient-to-r from-red-900 via-red-800 to-amber-900 px-6 py-5 text-white border-b border-red-700/50 flex-shrink-0">
-          {/* Subtle background glow */}
-          <div className="absolute top-0 right-0 w-64 h-32 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
-
+        <div className="relative bg-slate-950 px-6 py-5 text-white border-b border-amber-600/40 flex-shrink-0">
           {/* Top right action buttons: Switch Account / Sign In + Close */}
           <div className="absolute top-4 right-4 flex items-center gap-2">
             {onSwitchAccount && (
               <button
+                type="button"
                 onClick={onSwitchAccount}
-                className="px-3 py-1.5 rounded-xl bg-black/40 hover:bg-black/60 border border-amber-400/40 text-amber-300 hover:text-white text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+                className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 hover:text-white text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
                 title="Open Sign In / Switch Account"
               >
-                <LogIn className="w-3.5 h-3.5" />
+                <LogIn className="w-3.5 h-3.5 text-amber-400" />
                 <span>Sign In / Switch Account</span>
               </button>
             )}
             {hasAgreedNDA && (
               <button
+                type="button"
                 onClick={onClose}
-                className="p-2 rounded-xl bg-black/30 hover:bg-black/50 text-slate-200 hover:text-white transition-colors cursor-pointer"
+                className="p-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-white transition-colors cursor-pointer"
                 title="Close modal"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             )}
           </div>
 
-          <div className="flex items-center gap-3 mb-2">
-            <div className="w-10 h-10 rounded-xl overflow-hidden bg-black ring-1 ring-red-400/50 shadow-md flex-shrink-0">
-              <img 
-                src="./assets/aistudio/JN_HOTPOT_LOGO_d76d212e.webp" 
-                alt="Jiangnan Hotpot Logo" 
-                className="w-full h-full object-cover" 
+          <div className="flex items-center gap-3.5 mb-3 pr-36">
+            <div className="w-11 h-11 rounded-lg overflow-hidden bg-slate-900 border border-amber-500/60 p-1 flex items-center justify-center shrink-0">
+              <img
+                src="./assets/aistudio/JN_HOTPOT_LOGO_d76d212e.webp"
+                alt="Jiangnan Hotpot Logo"
+                className="w-full h-full object-contain rounded-sm"
               />
             </div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold tracking-wider uppercase bg-amber-500 text-slate-950 shadow-sm flex items-center gap-1">
-                <Flame className="w-3.5 h-3.5 fill-current" />
-                Jiangnan Hotpot • Imperial Kitchen Group
+            <div className="text-xs text-slate-300 flex items-center gap-2 flex-wrap">
+              <span className="font-semibold text-amber-400">
+                Jiangnan Hotpot · Imperial Kitchen Group
               </span>
-              <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-red-950/80 text-red-200 border border-red-700/40">
-                Internal Portal
-              </span>
+              <span aria-hidden="true">·</span>
+              <span className="text-slate-400">Internal Training Charter</span>
             </div>
           </div>
 
-          <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-white flex items-center gap-2">
-            <GraduationCap className="w-7 h-7 text-amber-300 flex-shrink-0" />
-            <span>Hi! Welcome to Learning and Development Training Hub!</span>
+          <h1 className="font-editorial text-xl sm:text-2xl font-bold tracking-tight text-white">
+            Hi! Welcome to Jiangnan Hotpot Learning &amp; Development Academy
           </h1>
 
-          <p className="mt-1.5 text-xs sm:text-sm text-red-100/90 leading-relaxed">
-            The centralized training, quality assurance, and standard operating procedures platform for all restaurant staff and kitchen professionals.
+          <p className="mt-1.5 text-xs sm:text-sm text-slate-300 leading-relaxed max-w-2xl">
+            The centralized corporate training, food safety quality assurance, and standard operating procedures platform for all restaurant and kitchen professionals.
           </p>
         </div>
 

@@ -554,35 +554,34 @@ Imperial Kitchen Group L&D Department`);
           </button>
         )}
 
-        {/* Left Column: Private Corporate Security Banner + About the L&D Team (Order 2 on mobile/tablet so Sign In is always at the very top, Order 1 on desktop) */}
-        <div className="order-2 lg:order-1 lg:col-span-5 bg-gradient-to-br from-red-50 via-white to-amber-50/70 dark:from-red-950/90 dark:via-slate-900 dark:to-slate-950 border border-red-200 dark:border-red-800/40 rounded-3xl p-5 sm:p-6 flex flex-col justify-between space-y-4 shadow-xl dark:shadow-2xl">
-          <div className="space-y-3.5">
+        {/* Left Column: Formal Corporate Academy Charter & L&D Leadership */}
+        <div className="order-2 lg:order-1 lg:col-span-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-6 flex flex-col justify-between space-y-4">
+          <div className="space-y-4">
             {/* Top Brand & Animated L&D Logo Row */}
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <div className="w-12 h-12 rounded-2xl overflow-hidden bg-black ring-1 ring-red-500/60 shadow-lg shrink-0">
+            <div className="flex items-center justify-between gap-3 pb-4 border-b border-slate-200 dark:border-slate-800">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-12 h-12 rounded-lg overflow-hidden bg-slate-950 border border-amber-600/50 p-1 flex items-center justify-center shrink-0">
                   <img
                     src="./assets/aistudio/JN_HOTPOT_LOGO_d76d212e.webp"
                     alt="Jiangnan Hotpot Logo"
-                    className="w-full h-full object-cover"
+                    className="w-full h-full object-contain rounded-sm"
                   />
                 </div>
-                <div>
-                  <div className="text-xs text-amber-600 dark:text-amber-400 font-semibold flex items-center gap-1.5">
-                    <Flame className="w-3.5 h-3.5 fill-amber-500 dark:fill-amber-400" />
-                    <span>Imperial Kitchen Group Inc.</span>
+                <div className="min-w-0">
+                  <div className="text-xs text-red-700 dark:text-amber-400 font-semibold truncate">
+                    Imperial Kitchen Group Inc.
                   </div>
-                  <h1 className="text-base sm:text-lg font-black text-slate-900 dark:text-white tracking-tight">
-                    IKQA &amp; L&amp;D Training Hub
+                  <h1 className="font-editorial text-lg font-bold text-slate-900 dark:text-white tracking-tight truncate">
+                    Jiangnan Hotpot Academy
                   </h1>
                 </div>
               </div>
 
-              {/* Animated L&D Badge */}
+              {/* Animated L&D Seal */}
               <div
                 onClick={() => setIsAboutLndModalOpen(true)}
-                className="w-12 h-12 rounded-2xl overflow-hidden bg-black border-2 border-amber-500/60 shadow-md shrink-0 cursor-pointer hover:scale-105 transition-transform"
-                title="Click to view About the L&D Team & Mission"
+                className="w-11 h-11 rounded-lg overflow-hidden bg-slate-950 border border-amber-500/60 shrink-0 cursor-pointer hover:opacity-90 transition-opacity"
+                title="About the Learning & Development Department"
               >
                 <video
                   src="./assets/aistudio/NEW_LOGO_ANIMATION_e69a8263.mp4"
@@ -595,19 +594,19 @@ Imperial Kitchen Group L&D Department`);
               </div>
             </div>
 
-            <div className="flex items-center justify-between gap-2 flex-wrap">
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-red-100 border border-red-200 text-red-800 dark:bg-red-950/90 dark:border-red-700/60 dark:text-red-200 text-[10px] font-bold">
-                <Lock className="w-3 h-3 text-amber-600 dark:text-amber-400" />
-                <span>STRICTLY PRIVATE INTERNAL PORTAL</span>
-              </div>
+            <div className="flex items-center justify-between gap-2 flex-wrap text-xs">
+              <span className="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-300 font-semibold">
+                <Lock className="w-3.5 h-3.5 text-red-700 dark:text-amber-400" />
+                <span>Private Internal Training Portal</span>
+              </span>
 
               <button
                 type="button"
                 onClick={() => setIsAboutLndModalOpen(true)}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-100 hover:bg-amber-200 border border-amber-300 text-amber-900 dark:bg-amber-500/20 dark:hover:bg-amber-500/30 dark:border-amber-500/50 dark:text-amber-300 text-[10px] font-bold transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1 text-red-700 dark:text-amber-400 hover:underline font-semibold cursor-pointer"
               >
-                <Users className="w-3 h-3 text-amber-600 dark:text-amber-400" />
-                <span>Full L&amp;D Team &amp; Mission</span>
+                <Users className="w-3.5 h-3.5" />
+                <span>L&amp;D Team &amp; Mission</span>
               </button>
             </div>
 

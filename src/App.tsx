@@ -8,7 +8,7 @@ import {
 } from './types/foodSafety';
 import { INITIAL_FOOD_SAFETY_DOCUMENTS } from './data/foodSafetyDocuments';
 import { AndroidHeader } from './components/AndroidHeader';
-import { AndroidBottomNav, TabType } from './components/AndroidBottomNav';
+import { AndroidBottomNav, CorporateSidebarNav, TabType } from './components/AndroidBottomNav';
 import { DocumentCard } from './components/DocumentCard';
 import { DocumentViewer } from './components/DocumentViewer';
 import { QuickReferenceView } from './components/QuickReferenceView';
@@ -575,13 +575,13 @@ export default function App() {
   const firstName = (staffName || currentUser?.displayName || 'Team Member').trim().split(/\s+/)[0];
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex justify-center selection:bg-red-500 selection:text-white transition-colors duration-200">
-      {/* App Container - Responsive or simulated Android frame */}
+    <div className="min-h-screen bg-slate-100/70 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex justify-center selection:bg-red-700 selection:text-white transition-colors duration-200">
+      {/* App Container - Full Corporate Workspace or Simulated Phone Frame */}
       <div
         className={`w-full transition-all duration-300 flex flex-col min-h-screen ${
           isPhoneFrame
-            ? 'max-w-md my-4 rounded-[40px] border-[10px] border-slate-300 dark:border-slate-800 shadow-[0_25px_60px_-15px_rgba(15,23,42,0.28)] dark:shadow-[0_25px_60px_-15px_rgba(0,0,0,0.9)] overflow-hidden ring-1 ring-slate-200 dark:ring-slate-700/60 bg-slate-50 dark:bg-slate-950'
-            : 'max-w-4xl'
+            ? 'max-w-md my-4 rounded-[36px] border-[10px] border-slate-300 dark:border-slate-800 shadow-2xl overflow-hidden ring-1 ring-slate-200 dark:ring-slate-700/60 bg-slate-50 dark:bg-slate-950'
+            : 'max-w-[1400px] bg-slate-50 dark:bg-slate-950 xl:border-x border-slate-200 dark:border-slate-800'
         }`}
       >
         {/* Header */}
@@ -631,8 +631,26 @@ export default function App() {
           onToggleTheme={handleToggleTheme}
         />
 
-        {/* Content Body */}
-        <main className="flex-1 overflow-y-auto">
+        {/* Workspace Body: Persistent Desktop Sidebar + Main Content Viewport */}
+        <div className="flex-1 flex min-h-0">
+          {!isPhoneFrame && (
+            <CorporateSidebarNav
+              activeTab={activeTab}
+              onTabChange={(tab) => {
+                setSelectedDoc(null);
+                setActiveTab(tab);
+              }}
+              totalDocsCount={documents.length}
+              isMasterAccount={isMasterAccount}
+              isItAccount={isItAccount}
+              pendingApprovalsCount={pendingApprovalsCount}
+              featureFlags={itConfig.featureFlags}
+              readCount={readDocIds.length}
+              isExamReady={currentUser?.examReadinessStatus === 'ready_for_head_office_exam'}
+            />
+          )}
+
+          <main className="flex-1 min-w-0 overflow-y-auto">
           {/* If a document is selected, render DocumentViewer */}
           {selectedDoc ? (
             <DocumentViewer
@@ -650,120 +668,38 @@ export default function App() {
               onSelectDoc={(d) => handleInitiateViewDoc(d)}
             />
           ) : (
-            <div className="p-4 space-y-4">
-              {/* SIGNED-IN ACCOUNT & HEAD OFFICE EXAM READINESS STATUS BAR */}
-              {currentUser && (
-                <div className="bg-white dark:bg-slate-900/95 border border-slate-200 dark:border-slate-800 rounded-2xl px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shadow-sm">
-                  <div className="flex items-center gap-2.5 min-w-0 flex-wrap">
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-red-50 dark:bg-red-950/80 text-red-700 dark:text-red-200 border border-red-200 dark:border-red-800/60 text-[11px] font-bold">
-                      <span>Hi, {firstName}!</span>
+            <div className="p-4 sm:p-6 lg:p-8 max-w-6xl mx-auto space-y-6">
+              {/* COMPACT FORMAL TRAINEE SESSION STRIP */}
+              {currentUser && activeTab !== 'dashboard' && (
+                <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                  <div className="flex items-center gap-2 min-w-0 flex-wrap text-slate-600 dark:text-slate-300">
+                    <span className="font-semibold text-red-700 dark:text-red-400">
+                      Hi, {firstName}!
                     </span>
+                    <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">·</span>
+                    <span className="font-semibold text-slate-900 dark:text-white truncate">{staffName}</span>
+                    <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">·</span>
+                    <span className="truncate">{staffPosition}</span>
+                    <span className="text-slate-300 dark:text-slate-700 hidden md:inline" aria-hidden="true">·</span>
+                    <span className="text-slate-500 dark:text-slate-400 hidden md:inline truncate">{staffBranch}</span>
+                  </div>
+
+                  <div className="flex items-center gap-3 shrink-0">
                     {currentUser.examReadinessStatus === 'ready_for_head_office_exam' ? (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/90 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-700/60 text-[10px] font-mono font-bold">
-                        <CheckCircle2 className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
-                        <span>Ready for Certification Exam from Head Office</span>
+                      <span className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 font-semibold whitespace-nowrap">
+                        <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                        <span>Ready for Head Office Exam</span>
                       </span>
                     ) : (
                       <button
                         type="button"
                         onClick={() => setActiveTab('audit')}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/80 dark:hover:bg-amber-900/80 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-700/60 text-[10px] font-mono font-bold cursor-pointer transition-colors"
+                        className="inline-flex items-center gap-1.5 text-amber-700 dark:text-amber-400 hover:underline font-semibold cursor-pointer whitespace-nowrap"
                       >
-                        <ClipboardCheck className="w-3 h-3 text-amber-600 dark:text-amber-400" />
-                        <span>50-Q Review Quiz: Pending</span>
+                        <ClipboardCheck className="w-3.5 h-3.5 shrink-0" />
+                        <span>50-Q Review Quiz Pending</span>
                       </button>
                     )}
-                    <div className="text-xs text-slate-600 dark:text-slate-200 truncate">
-                      <span className="font-bold text-slate-900 dark:text-white">{staffName}</span>
-                      <span className="text-slate-400 dark:text-slate-500 mx-1.5">·</span>
-                      <span className="text-amber-700 dark:text-amber-300 font-semibold">{staffPosition}</span>
-                      <span className="text-slate-400 dark:text-slate-500 mx-1.5 hidden md:inline">·</span>
-                      <span className="text-slate-500 dark:text-slate-400 hidden md:inline">{staffBranch}</span>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2 shrink-0 flex-wrap">
-                    <button
-                      type="button"
-                      onClick={handleToggleTheme}
-                      className="px-2.5 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 dark:border-slate-700 text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-colors"
-                      title={themeMode === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-                    >
-                      {themeMode === 'dark' ? (
-                        <>
-                          <Sun className="w-3 h-3 text-amber-400" />
-                          <span>Light</span>
-                        </>
-                      ) : (
-                        <>
-                          <Moon className="w-3 h-3 text-slate-700" />
-                          <span>Dark</span>
-                        </>
-                      )}
-                    </button>
-
-                    {isMasterAccount ? (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => setActiveTab('master')}
-                          className="px-3 py-1 rounded-xl bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-amber-300 text-slate-950 text-[11px] font-black flex items-center gap-1 shadow-sm cursor-pointer"
-                        >
-                          <Crown className="w-3.5 h-3.5 text-slate-950" />
-                          <span>Open Master Hub</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setActiveTab('it')}
-                          className="px-2.5 py-1 rounded-xl bg-cyan-50 hover:bg-cyan-100 text-cyan-800 border border-cyan-200 dark:bg-cyan-500/20 dark:hover:bg-cyan-500/30 dark:text-cyan-300 dark:border-cyan-500/40 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
-                        >
-                          <Cpu className="w-3 h-3 text-cyan-600 dark:text-cyan-400" />
-                          <span>IT Hub</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setInitialMasterSection('approvals');
-                            setActiveTab('master');
-                          }}
-                          className="px-2.5 py-1 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 dark:bg-amber-500/20 dark:hover:bg-amber-500/30 dark:text-amber-300 dark:border-amber-500/40 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
-                        >
-                          <UserCheck className="w-3 h-3 text-amber-600 dark:text-amber-400" />
-                          <span>Edit Staff Names/Positions in Hub</span>
-                        </button>
-                      </>
-                    ) : isItAccount ? (
-                      <button
-                        type="button"
-                        onClick={() => setActiveTab('it')}
-                        className="px-3 py-1 rounded-xl bg-gradient-to-r from-cyan-400 to-cyan-300 hover:from-cyan-300 hover:to-cyan-200 text-slate-950 text-[11px] font-black flex items-center gap-1 shadow-sm cursor-pointer"
-                      >
-                        <Cpu className="w-3.5 h-3.5 text-slate-950" />
-                        <span>Open IT Hub Console</span>
-                      </button>
-                    ) : (
-                      <span className="text-[10px] text-slate-500 dark:text-slate-400 font-mono hidden lg:inline">
-                        Only Master Account can modify Name &amp; Position
-                      </span>
-                    )}
-
-                    <button
-                      type="button"
-                      onClick={() => setIsAuthModalOpen(true)}
-                      className="px-2.5 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 dark:border-slate-700 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
-                    >
-                      <UserCheck className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
-                      <span>Switch Account</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={handleSignOut}
-                      className="px-2.5 py-1 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 dark:bg-red-950/80 dark:hover:bg-red-900 dark:text-red-200 dark:border-red-800/60 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
-                    >
-                      <LogOut className="w-3 h-3" />
-                      <span>Log Out</span>
-                    </button>
                   </div>
                 </div>
               )}
@@ -943,222 +879,191 @@ export default function App() {
                 />
               )}
 
-              {/* TAB 1: LIBRARY */}
+              {/* TAB 1: STANDARDS LIBRARY */}
               {activeTab === 'library' && (
-                <div className="space-y-4">
-                  {/* Hero compliance banner */}
-                  <div className="bg-gradient-to-br from-red-50 via-white to-amber-50 dark:from-red-950 dark:via-slate-900 dark:to-amber-950/60 border border-red-200 dark:border-red-800/40 rounded-3xl p-4 sm:p-5 shadow-md dark:shadow-xl relative overflow-hidden">
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="flex items-start gap-3">
-                        <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl overflow-hidden bg-black ring-1 ring-red-500/50 shadow-xl flex-shrink-0 mt-0.5">
+                <div className="space-y-6">
+                  {/* Formal Standards Repository Header */}
+                  <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-6 space-y-5">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                      <div className="flex items-start gap-3.5 min-w-0">
+                        <div className="w-12 h-12 rounded-lg overflow-hidden bg-slate-950 border border-amber-600/50 p-1 flex items-center justify-center shrink-0">
                           <img
                             src="./assets/aistudio/JN_HOTPOT_LOGO_d76d212e.webp"
                             alt="Jiangnan Hotpot Logo"
-                            className="w-full h-full object-cover"
+                            className="w-full h-full object-contain rounded-sm"
                           />
                         </div>
-                        <div className="space-y-1">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-red-100 text-red-800 border border-red-200 dark:bg-red-900/60 dark:text-red-200 dark:border-red-700/60 text-[10px] font-bold">
-                              <Flame className="w-3 h-3 text-amber-500 dark:text-amber-400 fill-amber-500 dark:fill-amber-400" />
+                        <div className="space-y-1 min-w-0">
+                          <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 flex-wrap">
+                            <span className="font-semibold text-red-700 dark:text-red-400">
                               Imperial Kitchen Group Inc.
                             </span>
+                            <span aria-hidden="true">·</span>
+                            <span>Controlled Document Repository</span>
                             {isMasterAccount && (
-                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 dark:bg-amber-500/20 dark:text-amber-300 dark:border-amber-400/50 text-[10px] font-black">
-                                <Crown className="w-3 h-3 text-amber-600 dark:text-amber-400" />
-                                MASTER ACCOUNT ACTIVE
-                              </span>
+                              <>
+                                <span aria-hidden="true">·</span>
+                                <span className="text-amber-700 dark:text-amber-400 font-semibold">
+                                  Administrator Mode
+                                </span>
+                              </>
                             )}
                           </div>
-                          <h1 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white tracking-tight">
-                            Learning and Development Training Hub
+                          <h1
+                            className="font-editorial text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white tracking-tight"
+                            style={{ textWrap: 'balance' }}
+                          >
+                            Food Safety &amp; Operations Standards Library
                           </h1>
-                          <p className="text-xs text-slate-600 dark:text-slate-300 max-w-md leading-relaxed">
-                            Official compliance standards for Jiangnan Hotpot restaurants, commissaries, and logistics.
+                          <p className="text-sm text-slate-600 dark:text-slate-400 max-w-2xl leading-relaxed">
+                            Official Standard Operating Procedures, quality assurance policies, and station checklists for Jiangnan Hotpot restaurants, commissaries, and logistics.
                           </p>
                         </div>
                       </div>
 
-                      <div className="hidden sm:flex items-center gap-2 flex-shrink-0">
+                      <div className="flex items-center gap-2 shrink-0 flex-wrap">
                         {isMasterAccount && (
                           <button
+                            type="button"
                             onClick={() => setActiveTab('master')}
-                            className="flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-amber-300 text-slate-950 text-xs font-black shadow-lg active:scale-95 transition-all cursor-pointer"
+                            className="px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-950 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
                           >
-                            <Upload className="w-4 h-4" />
-                            <span>Upload SOPs &amp; Approve Staff</span>
+                            <Upload className="w-3.5 h-3.5" />
+                            <span>Manage SOPs</span>
                             {pendingApprovalsCount > 0 && (
-                              <span className="px-1.5 py-0.2 rounded-full bg-red-600 text-white text-[10px] font-black">
-                                {pendingApprovalsCount}
+                              <span className="font-mono text-[11px] tabular-nums">
+                                ({pendingApprovalsCount})
                               </span>
                             )}
                           </button>
                         )}
                         <button
+                          type="button"
                           onClick={() => setIsWelcomeOpen(true)}
-                          className="flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 dark:bg-amber-500/10 dark:hover:bg-amber-500/20 dark:text-amber-300 dark:border-amber-500/30 text-xs font-bold shadow-sm active:scale-95 transition-all cursor-pointer"
+                          className="px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
                         >
-                          <ShieldCheck className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-                          <span>L&amp;D Team &amp; NDA</span>
+                          <ShieldCheck className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                          <span>L&amp;D Charter &amp; NDA</span>
                         </button>
                       </div>
                     </div>
 
-                    {/* Master Account Quick Action Banner when signed in as Master */}
-                    {isMasterAccount && (
-                      <div className="mt-3 pt-3 border-t border-amber-200 dark:border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-amber-50/80 dark:bg-amber-950/30 p-3 rounded-2xl border border-amber-200 dark:border-amber-500/40">
-                        <div className="flex items-center gap-2.5">
-                          <div className="w-9 h-9 rounded-xl bg-amber-100 dark:bg-amber-500/20 border border-amber-300 dark:border-amber-400/50 flex items-center justify-center shrink-0">
-                            <Crown className="w-5 h-5 text-amber-600 dark:text-amber-400" />
-                          </div>
-                          <div>
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <span className="text-xs font-black text-slate-900 dark:text-white">
-                                Master Account Control Center ({currentUser.email})
-                              </span>
-                              {customUploadedCount > 0 && (
-                                <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950 dark:text-emerald-300 dark:border-emerald-500/40 text-[10px] font-bold">
-                                  {customUploadedCount} Custom Uploaded Doc{customUploadedCount > 1 ? 's' : ''} Integrated
-                                </span>
-                              )}
-                            </div>
-                            <p className="text-[11px] text-amber-800 dark:text-amber-200/90">
-                              Upload SOPs, Policies, Guides &amp; Station Checklists, track Head Office exam readiness, or approve staff sign-ups.
-                            </p>
-                          </div>
+                    {/* Clean Horizontal Repository Summary Strip */}
+                    <div className="grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-200 dark:divide-slate-800 pt-4 border-t border-slate-200 dark:border-slate-800">
+                      <div className="py-2 sm:py-0 sm:pr-4">
+                        <div className="text-xs text-slate-500 dark:text-slate-400">Station Checklists</div>
+                        <div className="text-lg font-bold text-slate-900 dark:text-white font-mono tabular-nums mt-0.5">
+                          {checklistsCount} Active
                         </div>
-                        <button
-                          onClick={() => setActiveTab('master')}
-                          className="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
-                        >
-                          <Crown className="w-3.5 h-3.5" />
-                          <span>Open Master Hub</span>
-                        </button>
                       </div>
-                    )}
-
-                    {/* Quick Metric Pills */}
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-4 pt-3 border-t border-slate-200 dark:border-slate-800/80">
-                      <div className="p-2 rounded-xl bg-white/90 dark:bg-slate-950/60 text-center border border-amber-300 dark:border-amber-500/40">
-                        <span className="text-[10px] uppercase font-bold text-amber-700 dark:text-amber-300 block">Station Checklists</span>
-                        <span className="text-sm font-black text-amber-600 dark:text-amber-400 tabular-nums">{checklistsCount} Active</span>
+                      <div className="py-2 sm:py-0 sm:px-4">
+                        <div className="text-xs text-slate-500 dark:text-slate-400">QA Policies</div>
+                        <div className="text-lg font-bold text-slate-900 dark:text-white font-mono tabular-nums mt-0.5">
+                          {policiesCount} Active
+                        </div>
                       </div>
-                      <div className="p-2 rounded-xl bg-white/90 dark:bg-slate-950/60 text-center border border-slate-200 dark:border-slate-800/60">
-                        <span className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400 block">Policies</span>
-                        <span className="text-sm font-black text-slate-900 dark:text-white tabular-nums">{policiesCount} Active</span>
+                      <div className="py-2 sm:py-0 sm:px-4">
+                        <div className="text-xs text-slate-500 dark:text-slate-400">SOPs &amp; Guides</div>
+                        <div className="text-lg font-bold text-slate-900 dark:text-white font-mono tabular-nums mt-0.5">
+                          {sopsCount + guidesCount} Controlled
+                        </div>
                       </div>
-                      <div className="p-2 rounded-xl bg-white/90 dark:bg-slate-950/60 text-center border border-slate-200 dark:border-slate-800/60">
-                        <span className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400 block">SOPs &amp; Guides</span>
-                        <span className="text-sm font-black text-amber-600 dark:text-amber-400 tabular-nums">{sopsCount + guidesCount} Stored</span>
-                      </div>
-                      <div className="p-2 rounded-xl bg-white/90 dark:bg-slate-950/60 text-center border border-slate-200 dark:border-slate-800/60">
-                        <span className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400 block">Reviewed</span>
-                        <span className="text-sm font-black text-emerald-600 dark:text-emerald-400 tabular-nums">
+                      <div className="py-2 sm:py-0 sm:pl-4">
+                        <div className="text-xs text-slate-500 dark:text-slate-400">Reviewed by You</div>
+                        <div className="text-lg font-bold text-emerald-700 dark:text-emerald-400 font-mono tabular-nums mt-0.5">
                           {readDocIds.length} / {documents.length}
-                        </span>
+                        </div>
                       </div>
                     </div>
 
-                    {/* Interactive Training Games Callout Bar (All-Data FSCO Shift Commander + Receptionist + 8-Bit Kitchen Safety) */}
+                    {/* Formal Interactive Training Modules Row */}
                     {itConfig.featureFlags.enableTrainingGamesTab && (
-                      <div className="mt-3 pt-3 border-t border-slate-200 dark:border-slate-800/80 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                        <div className="flex items-center justify-between gap-2.5 bg-white dark:bg-slate-950/95 p-3 rounded-2xl border border-emerald-300 dark:border-emerald-500/60">
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <div className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-500/20 border border-emerald-200 dark:border-emerald-400/50 flex items-center justify-center shrink-0">
-                              <Gamepad2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
-                            </div>
-                            <div className="min-w-0">
-                              <span className="font-mono text-[10px] font-black text-emerald-700 dark:text-emerald-400 uppercase block truncate">
-                                SPIN THE WHEEL · POP-UP QUIZ
-                              </span>
-                              <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
-                                All-Data Wheel &amp; Quiz ({documents.length} Docs)
-                              </p>
-                            </div>
-                          </div>
+                      <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-2.5">
+                        <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                          Interactive Competency Modules
+                        </div>
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                           <button
+                            type="button"
                             onClick={() => {
                               setFocusedGameDoc(null);
                               setActiveGameMode('fullgame');
                               setIsFullGameViewport(true);
                               setActiveTab('game');
                             }}
-                            className="px-3 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-mono font-black text-[11px] border-2 border-emerald-200 shadow-[0_3px_0_#065f46] active:translate-y-0.5 transition-all flex items-center justify-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
+                            className="text-left p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 hover:border-red-700/60 dark:hover:border-amber-500/60 bg-slate-50/70 dark:bg-slate-950/60 transition-colors flex items-center justify-between gap-3 cursor-pointer group"
                           >
-                            <Gamepad2 className="w-3.5 h-3.5" />
-                            <span>SPIN &amp; PLAY</span>
-                          </button>
-                        </div>
-
-                        {itConfig.featureFlags.enableReceptionistSimulator && (
-                          <div className="flex items-center justify-between gap-2.5 bg-white dark:bg-slate-950/90 p-3 rounded-2xl border border-amber-300 dark:border-amber-500/50">
-                            <div className="flex items-center gap-2.5 min-w-0">
-                              <div className="w-9 h-9 rounded-xl bg-amber-50 dark:bg-amber-500/20 border border-amber-200 dark:border-amber-400/50 flex items-center justify-center shrink-0">
-                                <ClipboardCheck className="w-5 h-5 text-amber-600 dark:text-amber-400" />
+                            <div className="min-w-0">
+                              <div className="text-xs font-mono text-red-700 dark:text-amber-400 font-semibold">
+                                BOH Assessment · 3 Tiers
                               </div>
-                              <div className="min-w-0">
-                                <span className="font-mono text-[10px] font-black text-amber-700 dark:text-amber-400 uppercase block truncate">
-                                  STATION CHECKLIST GAME
-                                </span>
-                                <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
-                                  Receptionist &amp; Custom Simulators
-                                </p>
+                              <div className="text-sm font-semibold text-slate-900 dark:text-white truncate mt-0.5">
+                                Food Safety Spin Assessment
                               </div>
                             </div>
+                            <span className="text-xs font-semibold text-red-700 dark:text-amber-400 group-hover:underline whitespace-nowrap shrink-0">
+                              Launch →
+                            </span>
+                          </button>
+
+                          {itConfig.featureFlags.enableReceptionistSimulator && (
                             <button
+                              type="button"
                               onClick={() => {
                                 setFocusedGameDoc(null);
                                 setActiveGameMode('receptionist');
                                 setActiveTab('game');
                               }}
-                              className="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-mono font-black text-[11px] border-2 border-amber-200 shadow-[0_3px_0_#92400e] active:translate-y-0.5 transition-all flex items-center justify-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
+                              className="text-left p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 hover:border-red-700/60 dark:hover:border-amber-500/60 bg-slate-50/70 dark:bg-slate-950/60 transition-colors flex items-center justify-between gap-3 cursor-pointer group"
                             >
-                              <ClipboardCheck className="w-3.5 h-3.5" />
-                              <span>PLAY FOH SIM</span>
-                            </button>
-                          </div>
-                        )}
-
-                        {itConfig.featureFlags.enableHazardArcadeGame && (
-                          <div className="flex items-center justify-between gap-2.5 bg-white dark:bg-slate-950/80 p-3 rounded-2xl border border-red-300 dark:border-red-500/40">
-                            <div className="flex items-center gap-2.5 min-w-0">
-                              <div className="w-9 h-9 rounded-xl bg-red-50 dark:bg-red-500/20 border border-red-200 dark:border-red-400/50 flex items-center justify-center shrink-0">
-                                <Gamepad2 className="w-5 h-5 text-red-600 dark:text-red-400" />
-                              </div>
                               <div className="min-w-0">
-                                <span className="font-mono text-[10px] font-black text-red-700 dark:text-red-400 uppercase block truncate">
-                                  8-BIT KITCHEN SAFETY ARCADE
-                                </span>
-                                <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
-                                  Spot the Hazard: BOH Kitchen
-                                </p>
+                                <div className="text-xs font-mono text-slate-500 dark:text-slate-400 font-semibold">
+                                  FOH &amp; Station Drill
+                                </div>
+                                <div className="text-sm font-semibold text-slate-900 dark:text-white truncate mt-0.5">
+                                  Station Checklist Simulator
+                                </div>
                               </div>
-                            </div>
+                              <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 group-hover:underline whitespace-nowrap shrink-0">
+                                Launch →
+                              </span>
+                            </button>
+                          )}
+
+                          {itConfig.featureFlags.enableHazardArcadeGame && (
                             <button
+                              type="button"
                               onClick={() => {
                                 setFocusedGameDoc(null);
                                 setActiveGameMode('hazard');
                                 setActiveTab('game');
                               }}
-                              className="px-3 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white font-mono font-black text-[11px] border-2 border-red-300 shadow-[0_3px_0_#7f1d1d] active:translate-y-0.5 transition-all flex items-center justify-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
+                              className="text-left p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 hover:border-red-700/60 dark:hover:border-amber-500/60 bg-slate-50/70 dark:bg-slate-950/60 transition-colors flex items-center justify-between gap-3 cursor-pointer group"
                             >
-                              <Gamepad2 className="w-3.5 h-3.5" />
-                              <span>PLAY 8-BIT</span>
+                              <div className="min-w-0">
+                                <div className="text-xs font-mono text-slate-500 dark:text-slate-400 font-semibold">
+                                  Visual QA Audit
+                                </div>
+                                <div className="text-sm font-semibold text-slate-900 dark:text-white truncate mt-0.5">
+                                  BOH Hazard Inspection Drill
+                                </div>
+                              </div>
+                              <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 group-hover:underline whitespace-nowrap shrink-0">
+                                Launch →
+                              </span>
                             </button>
-                          </div>
-                        )}
+                          )}
+                        </div>
                       </div>
                     )}
 
-                    {/* Custom App Features / Modules Deployed via IT Hub */}
+                    {/* Custom Modules Deployed via IT Administration */}
                     {(itConfig.customFeatures || []).filter((f) => f.enabled).length > 0 && (
-                      <div className="mt-3 pt-3 border-t border-slate-200 dark:border-slate-800/80 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <div className="pt-4 border-t border-slate-200 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-2 gap-3">
                         {(itConfig.customFeatures || [])
                           .filter((f) => f.enabled)
                           .map((feat) => {
-                            const mapTargetTab = (
-                              target?: string
-                            ): TabType => {
+                            const mapTargetTab = (target?: string): TabType => {
                               if (target === 'quick-ref') return 'quickref';
                               if (target === 'games') return 'game';
                               if (target === 'audio') return 'audio';
@@ -1169,18 +1074,16 @@ export default function App() {
                             return (
                               <div
                                 key={feat.id}
-                                className="flex items-center justify-between gap-2.5 bg-white dark:bg-slate-950/90 p-3 rounded-2xl border border-cyan-300 dark:border-cyan-500/40"
+                                className="flex items-center justify-between gap-3 bg-slate-50 dark:bg-slate-950/60 p-3.5 rounded-lg border border-slate-200 dark:border-slate-800"
                               >
                                 <div className="min-w-0 space-y-0.5">
-                                  <div className="flex items-center gap-1.5">
-                                    <span className="px-1.5 py-0.2 rounded bg-cyan-50 text-cyan-800 border border-cyan-200 dark:bg-cyan-950 dark:text-cyan-300 dark:border-cyan-700/60 text-[9px] font-black uppercase">
-                                      {feat.badge}
-                                    </span>
-                                    <span className="text-xs font-extrabold text-slate-900 dark:text-white truncate">
-                                      {feat.title}
-                                    </span>
+                                  <div className="text-xs text-slate-500 dark:text-slate-400 font-mono">
+                                    {feat.badge}
                                   </div>
-                                  <p className="text-[11px] text-slate-600 dark:text-slate-400 line-clamp-2">
+                                  <div className="text-sm font-semibold text-slate-900 dark:text-white truncate">
+                                    {feat.title}
+                                  </div>
+                                  <p className="text-xs text-slate-600 dark:text-slate-400 line-clamp-2">
                                     {feat.description}
                                   </p>
                                 </div>
@@ -1188,7 +1091,7 @@ export default function App() {
                                   <button
                                     type="button"
                                     onClick={() => setActiveTab(mapTargetTab(feat.targetTab))}
-                                    className="px-2.5 py-1.5 rounded-xl bg-cyan-50 hover:bg-cyan-100 border border-cyan-300 text-cyan-800 dark:bg-cyan-500/20 dark:hover:bg-cyan-500/30 dark:border-cyan-500/50 dark:text-cyan-200 text-[10px] font-extrabold shrink-0 cursor-pointer"
+                                    className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-semibold shrink-0 cursor-pointer whitespace-nowrap"
                                   >
                                     {feat.actionLabel}
                                   </button>
@@ -1198,92 +1101,99 @@ export default function App() {
                           })}
                       </div>
                     )}
-                  </div>
+                  </section>
 
-                  {/* Document Type Selector Tabs */}
-                  <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar text-xs">
-                    <button
-                      onClick={() => setSelectedType('all')}
-                      className={`px-3 py-1.5 rounded-xl font-bold whitespace-nowrap transition-all ${
-                        selectedType === 'all'
-                          ? 'bg-red-600 text-white shadow-md'
-                          : 'bg-white text-slate-700 hover:bg-slate-100 border border-slate-200 dark:bg-slate-900 dark:text-slate-400 dark:hover:text-slate-200 dark:border-slate-800'
-                      }`}
-                    >
-                      All Documents ({documents.length})
-                    </button>
-
-                    <button
-                      onClick={() => setSelectedType('checklist')}
-                      className={`px-3 py-1.5 rounded-xl font-bold whitespace-nowrap transition-all flex items-center gap-1.5 ${
-                        selectedType === 'checklist'
-                          ? 'bg-amber-500 text-slate-950 shadow-md'
-                          : 'bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:hover:bg-amber-900/60 dark:border-amber-500/40'
-                      }`}
-                    >
-                      <ClipboardCheck className="w-3.5 h-3.5" />
-                      <span>Station Checklists ({checklistsCount})</span>
-                    </button>
-
-                    <button
-                      onClick={() => setSelectedType('policy')}
-                      className={`px-3 py-1.5 rounded-xl font-bold whitespace-nowrap transition-all ${
-                        selectedType === 'policy'
-                          ? 'bg-red-600 text-white shadow-md'
-                          : 'bg-white text-slate-700 hover:bg-slate-100 border border-slate-200 dark:bg-slate-900 dark:text-slate-400 dark:hover:text-slate-200 dark:border-slate-800'
-                      }`}
-                    >
-                      Policies ({policiesCount})
-                    </button>
-
-                    <button
-                      onClick={() => setSelectedType('sop')}
-                      className={`px-3 py-1.5 rounded-xl font-bold whitespace-nowrap transition-all ${
-                        selectedType === 'sop'
-                          ? 'bg-red-600 text-white shadow-md'
-                          : 'bg-white text-slate-700 hover:bg-slate-100 border border-slate-200 dark:bg-slate-900 dark:text-slate-400 dark:hover:text-slate-200 dark:border-slate-800'
-                      }`}
-                    >
-                      SOPs ({sopsCount})
-                    </button>
-
-                    <button
-                      onClick={() => setSelectedType('guide')}
-                      className={`px-3 py-1.5 rounded-xl font-bold whitespace-nowrap transition-all ${
-                        selectedType === 'guide'
-                          ? 'bg-red-600 text-white shadow-md'
-                          : 'bg-white text-slate-700 hover:bg-slate-100 border border-slate-200 dark:bg-slate-900 dark:text-slate-400 dark:hover:text-slate-200 dark:border-slate-800'
-                      }`}
-                    >
-                      Guides ({guidesCount})
-                    </button>
-                  </div>
-
-                  {/* Category Filter Chips */}
-                  <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar text-xs">
-                    {[
-                      'All',
-                      'Station Checklists',
-                      'Temperature & Cold Chain',
-                      'Sanitation & Pest',
-                      'Allergens & Health',
-                      'Receiving & Storage',
-                      'Operations & Maintenance',
-                      'Uniform & Visitor',
-                      'Corporate & Quality',
-                    ].map((cat) => (
+                  {/* Formal Segmented Document Type Filter Bar */}
+                  <div className="space-y-2.5">
+                    <div className="inline-flex items-center gap-1 p-1 bg-slate-200/70 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-x-auto max-w-full no-scrollbar text-xs">
                       <button
-                        key={cat}
-                        onClick={() => setSelectedCategory(cat as DepartmentCategory)}
-                        className={`px-2.5 py-1 rounded-lg whitespace-nowrap text-[11px] font-medium transition-all ${
-                          selectedCategory === cat
-                            ? 'bg-slate-900 text-white dark:bg-slate-200 dark:text-slate-950 font-bold'
-                            : 'bg-white text-slate-600 hover:text-slate-900 border border-slate-200 dark:bg-slate-900 dark:text-slate-400 dark:hover:text-slate-200 dark:border-slate-800/80'
+                        type="button"
+                        onClick={() => setSelectedType('all')}
+                        className={`px-3 py-1.5 rounded-md font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                          selectedType === 'all'
+                            ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+                            : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                         }`}
                       >
-                        {cat}
+                        All Standards ({documents.length})
                       </button>
-                    ))}
+
+                      <button
+                        type="button"
+                        onClick={() => setSelectedType('checklist')}
+                        className={`px-3 py-1.5 rounded-md font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                          selectedType === 'checklist'
+                            ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+                            : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                        }`}
+                      >
+                        Station Checklists ({checklistsCount})
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setSelectedType('policy')}
+                        className={`px-3 py-1.5 rounded-md font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                          selectedType === 'policy'
+                            ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+                            : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                        }`}
+                      >
+                        Policies ({policiesCount})
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setSelectedType('sop')}
+                        className={`px-3 py-1.5 rounded-md font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                          selectedType === 'sop'
+                            ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+                            : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                        }`}
+                      >
+                        SOPs ({sopsCount})
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setSelectedType('guide')}
+                        className={`px-3 py-1.5 rounded-md font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                          selectedType === 'guide'
+                            ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+                            : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                        }`}
+                      >
+                        Guides ({guidesCount})
+                      </button>
+                    </div>
+
+                    {/* Clean Category Filter Row */}
+                    <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar text-xs">
+                      {[
+                        'All',
+                        'Station Checklists',
+                        'Temperature & Cold Chain',
+                        'Sanitation & Pest',
+                        'Allergens & Health',
+                        'Receiving & Storage',
+                        'Operations & Maintenance',
+                        'Uniform & Visitor',
+                        'Corporate & Quality',
+                      ].map((cat) => (
+                        <button
+                          key={cat}
+                          type="button"
+                          onClick={() => setSelectedCategory(cat as DepartmentCategory)}
+                          className={`px-2.5 py-1 rounded-md whitespace-nowrap text-xs font-medium transition-colors cursor-pointer border ${
+                            selectedCategory === cat
+                              ? 'bg-red-700 text-white border-red-700'
+                              : 'bg-white text-slate-600 hover:text-slate-900 border-slate-200 dark:bg-slate-900 dark:text-slate-400 dark:hover:text-slate-200 dark:border-slate-800'
+                          }`}
+                        >
+                          {cat}
+                        </button>
+                      ))}
+                    </div>
                   </div>
 
                   {/* Active Filters Bar */}
@@ -1417,48 +1327,53 @@ export default function App() {
               {/* TAB: TRAINING GAMES (ALL-DATA FSCO SHIFT COMMANDER + STATION CHECKLIST GAME + 8-BIT SPOT THE HAZARD) */}
               {activeTab === 'game' && (
                 <div className="space-y-4">
-                  {/* Game Hub Switcher Bar */}
-                  <div className="bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-2xl p-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shadow-sm">
+                  {/* Formal Training Drills Switcher Bar */}
+                  <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-1.5 flex flex-col sm:flex-row items-stretch sm:items-center gap-1.5">
                     <button
+                      type="button"
                       onClick={() => {
                         setActiveGameMode('fullgame');
                         setIsFullGameViewport(true);
                       }}
-                      className={`flex-1 py-2.5 px-3.5 rounded-xl text-xs font-black flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                      className={`flex-1 py-2.5 px-3.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap ${
                         activeGameMode === 'fullgame'
-                          ? 'bg-gradient-to-r from-emerald-500 to-amber-400 text-slate-950 shadow-lg shadow-emerald-500/20'
-                          : 'bg-slate-100 text-slate-700 hover:text-slate-900 border border-slate-200 dark:bg-slate-950/60 dark:text-slate-300 dark:hover:text-white dark:border-slate-800'
+                          ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-950'
+                          : 'text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
                       }`}
                     >
-                      <Gamepad2 className="w-4 h-4" />
-                      <span>
-                        Spin the Wheel: Pop-Up Quiz ({documents.length} Docs)
-                      </span>
+                      <img
+                        src="./assets/aistudio/JN_HOTPOT_LOGO_d76d212e.webp"
+                        alt="Jiangnan Hotpot Logo"
+                        className="w-4 h-4 rounded object-contain shrink-0"
+                      />
+                      <span>BOH Food Safety Spin Assessment</span>
                     </button>
                     <button
+                      type="button"
                       onClick={() => setActiveGameMode('receptionist')}
-                      className={`flex-1 py-2.5 px-3.5 rounded-xl text-xs font-black flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                      className={`flex-1 py-2.5 px-3.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap ${
                         activeGameMode === 'receptionist'
-                          ? 'bg-gradient-to-r from-amber-500 to-amber-400 text-slate-950 shadow-lg shadow-amber-500/20'
-                          : 'bg-slate-100 text-slate-700 hover:text-slate-900 border border-slate-200 dark:bg-slate-950/60 dark:text-slate-300 dark:hover:text-white dark:border-slate-800'
+                          ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-950'
+                          : 'text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
                       }`}
                     >
-                      <ClipboardCheck className="w-4 h-4" />
+                      <ClipboardCheck className="w-4 h-4 shrink-0" />
                       <span>
-                        Station Checklist Simulator (Receptionist {customUploadedCount > 0 ? `+ ${customUploadedCount} Custom` : ''})
+                        Station Checklist Simulator{customUploadedCount > 0 ? ` (+${customUploadedCount})` : ''}
                       </span>
                     </button>
                     <button
+                      type="button"
                       onClick={() => setActiveGameMode('hazard')}
-                      className={`flex-1 py-2.5 px-3.5 rounded-xl text-xs font-black flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                      className={`flex-1 py-2.5 px-3.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap ${
                         activeGameMode === 'hazard'
-                          ? 'bg-gradient-to-r from-red-600 to-amber-600 text-white shadow-lg shadow-red-600/20'
-                          : 'bg-slate-100 text-slate-700 hover:text-slate-900 border border-slate-200 dark:bg-slate-950/60 dark:text-slate-300 dark:hover:text-white dark:border-slate-800'
+                          ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-950'
+                          : 'text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
                       }`}
                     >
-                      <Gamepad2 className="w-4 h-4" />
+                      <Gamepad2 className="w-4 h-4 shrink-0" />
                       <span>
-                        8-Bit Spot the Hazard ({customUploadedCount > 0 ? '5 Rooms Active' : 'BOH'})
+                        BOH Hazard Inspection Drill ({customUploadedCount > 0 ? '5 Rooms' : 'BOH'})
                       </span>
                     </button>
                   </div>
@@ -1595,9 +1510,10 @@ export default function App() {
               )}
             </div>
           )}
-        </main>
+          </main>
+        </div>
 
-        {/* Bottom Navigation */}
+        {/* Bottom Navigation (Hidden on Desktop when Sidebar is active; visible on Mobile & Phone Preview) */}
         <AndroidBottomNav
           activeTab={activeTab}
           onTabChange={(tab) => {
@@ -1609,6 +1525,7 @@ export default function App() {
           isItAccount={isItAccount}
           pendingApprovalsCount={pendingApprovalsCount}
           featureFlags={itConfig.featureFlags}
+          hideOnDesktop={!isPhoneFrame}
         />
 
         {/* AI Compliance Assistant Modal */}

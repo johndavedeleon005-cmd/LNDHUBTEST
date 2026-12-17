@@ -119,88 +119,100 @@ export const QuickReferenceView: React.FC = () => {
   });
 
   return (
-    <div className="space-y-4 pb-12 animate-fadeIn">
-      {/* Top Banner */}
-      <div className="bg-gradient-to-r from-red-50 via-white to-amber-50 dark:from-red-950 dark:via-slate-900 dark:to-amber-950 border border-red-200 dark:border-red-800/40 rounded-2xl p-4 shadow-sm dark:shadow-lg">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-red-600 dark:bg-red-400" />
-            <h2 className="text-base sm:text-lg font-black text-slate-900 dark:text-white tracking-tight">
-              Floor Compliance Cheat-Sheets
-            </h2>
-          </div>
-          <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-red-100 dark:bg-red-900/60 text-red-800 dark:text-red-200 border border-red-200 dark:border-red-700/50">
-            {sections.length} Quick Refs
-          </span>
-        </div>
-        <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">
-          Instant visual standards, operational SOPs, and food safety thresholds for Jiangnan Hotpot &amp; Imperial Kitchen Group.
-        </p>
-
-        {/* Filter Toggle Chips */}
-        <div className="flex items-center gap-2 mt-3 pt-3 border-t border-red-200 dark:border-red-900/40 flex-wrap">
-          <button
-            onClick={() => setFilterType('all')}
-            className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all ${
-              filterType === 'all'
-                ? 'bg-red-600 text-white shadow-sm'
-                : 'bg-white dark:bg-slate-900/80 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-800'
-            }`}
-          >
-            All Cheat-Sheets ({sections.length})
-          </button>
-          <button
-            onClick={() => setFilterType('sop')}
-            className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all flex items-center gap-1 ${
-              filterType === 'sop'
-                ? 'bg-amber-600 text-white shadow-sm'
-                : 'bg-white dark:bg-slate-900/80 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-800'
-            }`}
-          >
-            <span>📋 Standard Operating Procedures ({sections.filter((s) => s.type === 'sop').length})</span>
-          </button>
-          <button
-            onClick={() => setFilterType('policy')}
-            className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all flex items-center gap-1 ${
-              filterType === 'policy'
-                ? 'bg-blue-600 text-white shadow-sm'
-                : 'bg-white dark:bg-slate-900/80 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-800'
-            }`}
-          >
-            <span>🏛️ Policies ({sections.filter((s) => s.type === 'policy').length})</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Pill Selector Scrollable */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar text-xs">
-        {filteredSections.map((sec) => (
-          <button
-            key={sec.id}
-            onClick={() => setActiveSection(sec.id)}
-            className={`px-3 py-2 rounded-xl whitespace-nowrap font-bold flex flex-col items-center gap-0.5 transition-all ${
-              activeSection === sec.id
-                ? 'bg-red-600 text-white shadow-md scale-102 ring-2 ring-red-400/50'
-                : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
-            }`}
-          >
-            <div className="flex items-center gap-1.5">
-              <span>{sec.icon}</span>
-              <span>{sec.label}</span>
+    <div className="space-y-6 pb-12 animate-fadeIn">
+      {/* Formal Operational Quick Reference Header */}
+      <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-6 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-3.5 min-w-0">
+            <div className="w-11 h-11 rounded-lg overflow-hidden bg-slate-950 border border-amber-600/50 p-1 flex items-center justify-center shrink-0">
+              <img
+                src="./assets/aistudio/JN_HOTPOT_LOGO_d76d212e.webp"
+                alt="Jiangnan Hotpot Logo"
+                className="w-full h-full object-contain rounded-sm"
+              />
             </div>
-            <span
-              className={`text-[9px] font-mono px-1 rounded ${
-                activeSection === sec.id
-                  ? 'bg-red-800/80 text-red-100'
-                  : sec.type === 'sop'
-                  ? 'bg-amber-50 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300'
-                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
+            <div className="space-y-1 min-w-0">
+              <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                <span className="font-semibold text-red-700 dark:text-red-400">
+                  Imperial Kitchen Group QA
+                </span>
+                <span aria-hidden="true">·</span>
+                <span className="font-mono tabular-nums">{sections.length} Operational Standards</span>
+              </div>
+              <h2 className="font-editorial text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
+                Floor Compliance Quick Reference
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400">
+                Authoritative visual standards, food safety thresholds, and critical control procedures for kitchen and service shifts.
+              </p>
+            </div>
+          </div>
+
+          {/* Segmented Filter Control */}
+          <div className="inline-flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg self-start sm:self-center shrink-0">
+            <button
+              type="button"
+              onClick={() => setFilterType('all')}
+              className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                filterType === 'all'
+                  ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
-              {sec.sub}
-            </span>
-          </button>
-        ))}
+              All ({sections.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setFilterType('sop')}
+              className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                filterType === 'sop'
+                  ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              SOPs ({sections.filter((s) => s.type === 'sop').length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setFilterType('policy')}
+              className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                filterType === 'policy'
+                  ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              Policies ({sections.filter((s) => s.type === 'policy').length})
+            </button>
+          </div>
+        </div>
+      </section>
+
+      {/* Structured Standards Selector Bar */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 text-xs">
+        {filteredSections.map((sec) => {
+          const isActive = activeSection === sec.id;
+          return (
+            <button
+              key={sec.id}
+              type="button"
+              onClick={() => setActiveSection(sec.id)}
+              className={`text-left px-3 py-2.5 rounded-lg border transition-colors cursor-pointer space-y-0.5 ${
+                isActive
+                  ? 'bg-red-700 text-white border-red-700'
+                  : 'bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 border-slate-200 dark:border-slate-800 hover:border-slate-400 dark:hover:border-slate-600'
+              }`}
+            >
+              <div
+                className={`text-[10px] font-mono font-semibold truncate ${
+                  isActive ? 'text-red-100' : 'text-slate-500 dark:text-slate-400'
+                }`}
+              >
+                {sec.sub}
+              </div>
+              <div className="text-xs font-semibold truncate">{sec.label}</div>
+            </button>
+          );
+        })}
       </div>
 
       {/* =========================================================================
