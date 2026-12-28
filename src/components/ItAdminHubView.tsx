@@ -49,6 +49,7 @@ import {
   updateStaffProfileByMaster,
   registerStaffAccount,
   runItAccountRepairAndSync,
+  generateSecureTempPassword,
 } from '../services/authAndUploadService';
 
 interface ItAdminHubViewProps {
@@ -182,7 +183,7 @@ export const ItAdminHubView: React.FC<ItAdminHubViewProps> = ({
   const [copiedCred, setCopiedCred] = useState(false);
   const [itNewAccName, setItNewAccName] = useState('');
   const [itNewAccEmail, setItNewAccEmail] = useState('');
-  const [itNewAccPassword, setItNewAccPassword] = useState('Staff2026!');
+  const [itNewAccPassword, setItNewAccPassword] = useState(() => generateSecureTempPassword());
   const [itNewAccBranch, setItNewAccBranch] = useState(
     itConfig.branches[0] || DEFAULT_BRANCH_LIST[0]
   );
@@ -524,21 +525,28 @@ export const ItAdminHubView: React.FC<ItAdminHubViewProps> = ({
   const handleCreateOrUpdateItAccount = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!itNewAccName.trim() || !itNewAccEmail.trim()) return;
+    if (itNewAccPassword.trim().length < 8) {
+      showNotice('Temporary password must be at least 8 characters long.', 'warning');
+      return;
+    }
     setLoadingDiag(true);
     try {
       await registerStaffAccount({
         displayName: itNewAccName.trim(),
         email: itNewAccEmail.trim(),
-        password: itNewAccPassword.trim() || 'Staff2026!',
+        password: itNewAccPassword.trim(),
         position: itNewAccPosition,
         branch: itNewAccBranch,
         role: itNewAccRole,
+        status: 'approved',
         ndaSignature: 'I AGREE',
+        preserveCurrentSession: true,
       });
       const updatedList = await fetchAllPortalAccounts();
       setAccounts(updatedList);
       setItNewAccName('');
       setItNewAccEmail('');
+      setItNewAccPassword(generateSecureTempPassword());
       showNotice(
         `Provisioned ${itNewAccRole.toUpperCase()} account for ${itNewAccName.trim()}.`,
         'success'
@@ -1547,18 +1555,18 @@ export const ItAdminHubView: React.FC<ItAdminHubViewProps> = ({
             </div>
           </div>
 
-          {/* Official IT Hub Default Credentials Reference Card */}
+          {/* Official IT Hub Account Identifiers Reference Card */}
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-3">
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2">
                 <KeyRound className="w-4 h-4 text-cyan-600" />
-                Official IT Hub Account Credentials
+                Official IT Hub Account Identifiers
               </h3>
               <button
                 type="button"
                 onClick={() => {
                   navigator.clipboard?.writeText(
-                    `Email/ID: ${IT_ACCOUNT_DETAILS.email} (or ${IT_ACCOUNT_DETAILS.username}) | Password: ${IT_ACCOUNT_DETAILS.password}`
+                    `Email/ID: ${IT_ACCOUNT_DETAILS.email} (or ${IT_ACCOUNT_DETAILS.username})`
                   );
                   setCopiedCred(true);
                   setTimeout(() => setCopiedCred(false), 2500);
@@ -1566,7 +1574,7 @@ export const ItAdminHubView: React.FC<ItAdminHubViewProps> = ({
                 className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-cyan-50 dark:bg-cyan-950 text-cyan-700 dark:text-cyan-300 text-[11px] font-bold"
               >
                 <Copy className="w-3 h-3" />
-                {copiedCred ? 'Copied!' : 'Copy Credentials'}
+                {copiedCred ? 'Copied!' : 'Copy Login ID'}
               </button>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
@@ -1580,9 +1588,9 @@ export const ItAdminHubView: React.FC<ItAdminHubViewProps> = ({
                 </div>
               </div>
               <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
-                <div className="text-[10px] font-bold text-slate-400 uppercase">Password</div>
-                <div className="font-mono font-bold text-slate-900 dark:text-white mt-0.5">
-                  {IT_ACCOUNT_DETAILS.password}
+                <div className="text-[10px] font-bold text-slate-400 uppercase">Password Storage</div>
+                <div className="font-mono font-bold text-emerald-700 dark:text-emerald-400 mt-0.5">
+                  Encrypted on server (scrypt)
                 </div>
               </div>
               <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">

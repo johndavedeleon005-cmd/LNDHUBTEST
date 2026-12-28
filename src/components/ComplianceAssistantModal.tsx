@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { TTSService } from '../services/ttsService';
 import { generateLocalComplianceResponse } from '../services/localComplianceResponder';
+import { buildApiUrl, getAuthHeaders } from '../services/authAndUploadService';
 
 interface ComplianceAssistantModalProps {
   isOpen: boolean;
@@ -113,9 +114,9 @@ ${activeDoc ? `Currently viewing: **${activeDoc.code}: ${activeDoc.title}**` : '
 
     try {
       // Use streaming SSE endpoint for instant token delivery
-      const res = await fetch('/api/chat/stream', {
+      const res = await fetch(buildApiUrl('/api/chat/stream'), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({
           message: q,
           speedMode: 'fast',
@@ -177,9 +178,9 @@ ${activeDoc ? `Currently viewing: **${activeDoc.code}: ${activeDoc.title}**` : '
       if (err.name === 'AbortError') return;
 
       try {
-        const fbRes = await fetch('/api/compliance-assistant', {
+        const fbRes = await fetch(buildApiUrl('/api/compliance-assistant'), {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
           body: JSON.stringify({
             question: q,
             customDocuments: customUploadedDocs,

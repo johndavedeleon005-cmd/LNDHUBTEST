@@ -9,8 +9,7 @@ const __dirname = path.dirname(__filename);
 
 export default defineConfig(() => {
   return {
-    // Relative base path ensures GitHub Pages (e.g. /<repo-name>/) and all subpaths load assets properly without blank page
-    base: './',
+    base: '/',
     plugins: [react(), tailwindcss()],
     resolve: {
       alias: {

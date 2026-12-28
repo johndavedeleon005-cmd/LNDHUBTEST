@@ -36,7 +36,6 @@ import {
 import { PortalUser, ItPortalConfig } from '../types/foodSafety';
 import {
   MASTER_ACCOUNT_DETAILS,
-  IT_ACCOUNT_DETAILS,
   DEFAULT_BRANCH_LIST,
   DEFAULT_POSITION_LIST,
   getPositionsForBranch,
@@ -45,9 +44,11 @@ import {
   signInWithCredentials,
   registerStaffAccount,
   signInWithGoogleAccount,
-  signInWithGoogleCloudDirect,
   checkCurrentAccountStatus,
   subscribeToPortalAccounts,
+  getBootstrapStatus,
+  claimInitialAdminPasswords,
+  BootstrapStatus,
 } from '../services/authAndUploadService';
 import { SendVideoToDriveButton } from './SendVideoToDriveButton';
 
@@ -109,6 +110,37 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
   const [checkingStatus, setCheckingStatus] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
+  // First-Run Administrator Bootstrap & Server Reachability state
+  const [bootstrapInfo, setBootstrapInfo] = useState<BootstrapStatus | null>(null);
+  const [setupMasterPw, setSetupMasterPw] = useState('');
+  const [setupConfirmPw, setSetupConfirmPw] = useState('');
+  const [setupItPw, setSetupItPw] = useState('');
+  const [claimingBootstrap, setClaimingBootstrap] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    getBootstrapStatus()
+      .then((status) => {
+        if (active) setBootstrapInfo(status);
+      })
+      .catch(() => {
+        if (active) {
+          setBootstrapInfo({
+            needsMasterSetup: false,
+            needsItSetup: false,
+            masterEmail: MASTER_ACCOUNT_DETAILS.email,
+            masterUsername: MASTER_ACCOUNT_DETAILS.username,
+            itEmail: 'it@jiangnanhotpot.com',
+            itUsername: 'IKQA-IT',
+            serverReachable: false,
+          });
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   // Email Invite to Register (with Compose Message) state & URL Invite Detection
   const [detectedInviteEmail, setDetectedInviteEmail] = useState<string | null>(null);
   const [showInviteModal, setShowInviteModal] = useState(false);
@@ -137,10 +169,7 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
       const cleanE = invEmail.trim().toLowerCase();
       setDetectedInviteEmail(cleanE);
       setIdentifier(cleanE);
-      setPassword('Staff2026!');
       setRegEmail(cleanE);
-      setRegPassword('Staff2026!');
-      setRegNdaTyping('I AGREE');
       if (invName && invName.trim()) {
         setRegName(invName.trim());
       }
@@ -158,7 +187,7 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({
     const baseUrl =
       typeof window !== 'undefined'
         ? `${window.location.origin}${window.location.pathname}`
-        : 'https://johndavedeleon005.github.io/';
+        : '';
     const q = new URLSearchParams();
     if (inviteToEmail.trim()) q.set('inviteEmail', inviteToEmail.trim().toLowerCase());
     if (inviteStaffName.trim()) q.set('inviteName', inviteStaffName.trim());
@@ -176,37 +205,19 @@ ASSIGNED DETAILS:
 • Email / Login ID: ${inviteToEmail.trim().toLowerCase() || 'staff@jiangnanhotpot.com'}
 • Assigned Branch: ${inviteBranch}
 • Assigned Position: ${invitePosition}
-• Temporary Password: Staff2026!
 
-DIRECT REGISTRATION & SIGN-IN LINK:
+DIRECT REGISTRATION LINK:
 ${regLink}
 
-Click the link above to complete your registration or sign in directly.
+Click the link above to create your personal password (minimum 8 characters), accept the Confidentiality Agreement, and submit your account for Master Account approval.
 
 Warm regards,
 Imperial Kitchen Group L&D Department`);
   }, [inviteToEmail, inviteStaffName, inviteBranch, invitePosition, inviteCustomEdited]);
 
-  // GitHub Pages / Custom Domain Direct Google Sign-In state (bypasses auth/unauthorized-domain)
-  const [showGoogleCloudForm, setShowGoogleCloudForm] = useState(false);
-  const [googleEmail, setGoogleEmail] = useState('');
-  const [googleName, setGoogleName] = useState('');
-  const [googlePassword, setGooglePassword] = useState('');
-  const [googleNdaTyping, setGoogleNdaTyping] = useState('');
-  const [showDomainGuide, setShowDomainGuide] = useState(false);
-  const [copiedDomain, setCopiedDomain] = useState(false);
   const [isAboutLndModalOpen, setIsAboutLndModalOpen] = useState(false);
 
-  const currentHostname =
-    typeof window !== 'undefined' && window.location.hostname
-      ? window.location.hostname
-      : 'johndavedeleon005.github.io';
-
   const isNdaTypedValid = regNdaTyping.trim().toUpperCase() === 'I AGREE';
-  const isGoogleNdaValid = googleNdaTyping.trim().toUpperCase() === 'I AGREE';
-  const isMasterGoogleTyped =
-    googleEmail.trim().toLowerCase() === MASTER_ACCOUNT_DETAILS.googleOwnerEmail.toLowerCase() ||
-    googleEmail.trim().toLowerCase() === MASTER_ACCOUNT_DETAILS.email.toLowerCase();
 
   const onAuthenticatedRef = useRef(onAuthenticated);
   useEffect(() => {
@@ -282,14 +293,44 @@ Imperial Kitchen Group L&D Department`);
     }
   };
 
+  const handleBootstrapClaim = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (setupMasterPw.trim().length < 8) {
+      setError('Master Administrator password must be at least 8 characters long.');
+      return;
+    }
+    if (setupMasterPw.trim() !== setupConfirmPw.trim()) {
+      setError('Master Administrator passwords do not match.');
+      return;
+    }
+    if (setupItPw.trim() && setupItPw.trim().length < 8) {
+      setError('IT Hub password must be at least 8 characters long if provided.');
+      return;
+    }
+    setClaimingBootstrap(true);
+    setError(null);
+    try {
+      const user = await claimInitialAdminPasswords({
+        masterPassword: setupMasterPw.trim(),
+        itPassword: setupItPw.trim() || undefined,
+      });
+      setBootstrapInfo((prev) => (prev ? { ...prev, needsMasterSetup: false } : prev));
+      onAuthenticated(user);
+    } catch (err: any) {
+      setError(err?.message || 'Could not initialize Master Administrator password.');
+    } finally {
+      setClaimingBootstrap(false);
+    }
+  };
+
   const handleRegisterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!regName.trim() || !regEmail.trim() || !regPassword.trim()) {
-      setError('Please fill in your Full Name, Email / Employee ID, and Password.');
+      setError('Please fill in your Full Name, Email, and Password.');
       return;
     }
-    if (regPassword.trim().length < 6) {
-      setError('Password must be at least 6 characters.');
+    if (regPassword.trim().length < 8) {
+      setError('Password must be at least 8 characters long.');
       return;
     }
     if (!isNdaTypedValid) {
@@ -322,56 +363,15 @@ Imperial Kitchen Group L&D Department`);
       const user = await signInWithGoogleAccount(regPosition, regBranch);
       onAuthenticated(user);
     } catch (err: any) {
-      const codeStr = String(err?.code || '').toLowerCase();
-      const msgStr = String(err?.message || '').toLowerCase();
-      if (
-        codeStr.includes('unauthorized-domain') ||
-        msgStr.includes('unauthorized-domain') ||
-        msgStr.includes('unauthorized domain') ||
-        codeStr.includes('operation-not-supported')
-      ) {
-        // Instead of showing a raw Firebase unauthorized-domain error on GitHub Pages,
-        // seamlessly switch to Firestore-backed Google Account Cloud Sign-In!
-        setShowGoogleCloudForm(true);
-        setError(null);
-      } else if (err?.code !== 'auth/popup-closed-by-user') {
-        setShowGoogleCloudForm(true);
-        setError(null);
+      if (err?.code !== 'auth/popup-closed-by-user') {
+        setError(
+          err?.message ||
+            'Google Sign-In failed. Ensure this domain is authorized in Firebase Auth and the Node.js server is running.'
+        );
       }
     } finally {
       setLoading(false);
     }
-  };
-
-  const handleGoogleCloudDirectSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!googleEmail.trim()) {
-      setError('Please enter your Google Email address.');
-      return;
-    }
-    setLoading(true);
-    setError(null);
-    try {
-      const user = await signInWithGoogleCloudDirect({
-        email: googleEmail,
-        displayName: googleName || undefined,
-        password: googlePassword || undefined,
-        position: regPosition,
-        branch: regBranch,
-        ndaSignature: isGoogleNdaValid ? 'I AGREE' : undefined,
-      });
-      onAuthenticated(user);
-    } catch (err: any) {
-      setError(err.message || 'Could not complete Google Cloud Sign-In.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleCopyHostname = () => {
-    navigator.clipboard?.writeText(currentHostname).catch(() => {});
-    setCopiedDomain(true);
-    setTimeout(() => setCopiedDomain(false), 2000);
   };
 
   const handleRefreshPendingStatus = async () => {
@@ -1024,6 +1024,77 @@ Imperial Kitchen Group L&D Department`);
               </div>
             )}
 
+            {bootstrapInfo && !bootstrapInfo.serverReachable && (
+              <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-300 dark:border-amber-700/60 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-2.5">
+                <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                <div className="space-y-1">
+                  <div className="font-bold">Node.js Backend Server Unreachable</div>
+                  <p className="leading-relaxed text-[11px]">
+                    Account authentication, protected confidential SOP PDFs, live L&amp;D Virtual Support answers, and Gemini voice require the Node.js server (<code>server.ts</code>). Static hosts such as GitHub Pages cannot execute server features—deploy this portal on a full-stack Node.js host (such as Cloud Run) or configure <code>VITE_API_BASE_URL</code>.
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {bootstrapInfo?.serverReachable && bootstrapInfo.needsMasterSetup && (
+              <form
+                onSubmit={handleBootstrapClaim}
+                className="p-4 rounded-xl bg-amber-50/90 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-600/50 space-y-3"
+              >
+                <div className="flex items-start gap-2.5">
+                  <ShieldCheck className="w-5 h-5 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" />
+                  <div>
+                    <div className="text-xs font-bold text-slate-900 dark:text-white">
+                      First-Run Master Administrator Setup
+                    </div>
+                    <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5 leading-relaxed">
+                      Set an initial password for <code className="font-mono font-semibold">{bootstrapInfo.masterEmail}</code> (this one-time setup locks automatically once saved).
+                    </p>
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <input
+                    type="password"
+                    required
+                    minLength={8}
+                    value={setupMasterPw}
+                    onChange={(e) => setSetupMasterPw(e.target.value)}
+                    placeholder="Master Password (min 8 chars)"
+                    className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-amber-500"
+                  />
+                  <input
+                    type="password"
+                    required
+                    minLength={8}
+                    value={setupConfirmPw}
+                    onChange={(e) => setSetupConfirmPw(e.target.value)}
+                    placeholder="Confirm Master Password"
+                    className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-amber-500"
+                  />
+                </div>
+                <input
+                  type="password"
+                  minLength={8}
+                  value={setupItPw}
+                  onChange={(e) => setSetupItPw(e.target.value)}
+                  placeholder="Optional: Initial IT Hub Password (it@jiangnanhotpot.com, min 8 chars)"
+                  className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-amber-500"
+                />
+                <button
+                  type="submit"
+                  disabled={claimingBootstrap}
+                  className="w-full py-2.5 px-4 rounded-lg bg-amber-600 hover:bg-amber-500 disabled:opacity-50 text-white font-bold text-xs flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                >
+                  <ShieldCheck className="w-4 h-4" />
+                  <span>
+                    {claimingBootstrap
+                      ? 'Initializing Encrypted Admin Credentials...'
+                      : 'Set Master Admin Password & Enter Portal'}
+                  </span>
+                </button>
+              </form>
+            )}
+
             {error && (
               <div className="p-3 rounded-xl bg-red-50 dark:bg-red-950/70 border border-red-200 dark:border-red-800 text-xs text-red-700 dark:text-red-200 flex items-start gap-2">
                 <AlertCircle className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
@@ -1163,7 +1234,7 @@ Imperial Kitchen Group L&D Department`);
 
                 <div>
                   <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
-                    Create Password (min. 6 characters)
+                    Create Password (min. 8 characters)
                   </label>
                   <div className="relative">
                     <Lock className="w-4 h-4 text-slate-400 dark:text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -1254,158 +1325,17 @@ Imperial Kitchen Group L&D Department`);
             )}
           </div>
 
-          {/* Firebase Google Sign-In Option + GitHub Pages Cloud Direct Fallback */}
+          {/* Verified Google Sign-In Option (Server-Verified Firebase ID Token) */}
           <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2.5">
-            {!showGoogleCloudForm ? (
-              <button
-                type="button"
-                onClick={handleGoogleLogin}
-                disabled={loading}
-                className="w-full py-2.5 px-4 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-300 text-slate-700 dark:bg-slate-950 dark:hover:bg-slate-800 dark:border-slate-700 dark:text-slate-200 font-semibold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
-              >
-                <ShieldCheck className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-                <span>Continue with Google Account (Firebase Auth)</span>
-              </button>
-            ) : (
-              <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-amber-300 dark:border-amber-500/50 space-y-3">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <span className="text-[10px] font-mono font-bold uppercase text-amber-700 dark:text-amber-400 block">
-                      GITHUB PAGES &amp; EXTERNAL DOMAIN CLOUD SIGN-IN
-                    </span>
-                    <h4 className="text-xs font-bold text-slate-900 dark:text-white">
-                      Sign In with Google Email via Firebase Firestore
-                    </h4>
-                    <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5 leading-relaxed">
-                      Works immediately on <code className="text-amber-700 dark:text-amber-300">{currentHostname}</code> without popup domain restrictions.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setShowGoogleCloudForm(false)}
-                    className="p-1 rounded-lg bg-slate-200 hover:bg-slate-300 dark:bg-slate-900 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-400 cursor-pointer"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-
-                <form onSubmit={handleGoogleCloudDirectSubmit} className="space-y-2.5">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <input
-                      type="email"
-                      value={googleEmail}
-                      onChange={(e) => setGoogleEmail(e.target.value)}
-                      placeholder="Google Email (e.g. name@gmail.com)"
-                      className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 focus:border-amber-500 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none"
-                    />
-                    <input
-                      type="password"
-                      value={googlePassword}
-                      onChange={(e) => setGooglePassword(e.target.value)}
-                      placeholder={
-                        isMasterGoogleTyped
-                          ? 'Enter Master Password'
-                          : 'Portal Password (or create new)'
-                      }
-                      className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 focus:border-amber-500 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none"
-                    />
-                  </div>
-
-                  {!isMasterGoogleTyped && (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      <input
-                        type="text"
-                        value={googleName}
-                        onChange={(e) => setGoogleName(e.target.value)}
-                        placeholder="Full Name (for new Google sign-up)"
-                        className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 focus:border-amber-500 rounded-xl px-3 py-1.5 text-xs text-slate-900 dark:text-white focus:outline-none"
-                      />
-                      <input
-                        type="text"
-                        value={googleNdaTyping}
-                        onChange={(e) => setGoogleNdaTyping(e.target.value)}
-                        onPaste={(e) => e.preventDefault()}
-                        placeholder='New user? Type "I AGREE" manually'
-                        className={`bg-white dark:bg-slate-900 border rounded-xl px-3 py-1.5 text-xs font-mono font-bold uppercase focus:outline-none ${
-                          isGoogleNdaValid
-                            ? 'border-emerald-500 text-emerald-700 dark:text-emerald-300'
-                            : 'border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white'
-                        }`}
-                      />
-                    </div>
-                  )}
-
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <button
-                      type="submit"
-                      disabled={loading}
-                      className="flex-1 py-2 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs flex items-center justify-center gap-1.5 cursor-pointer"
-                    >
-                      <ShieldCheck className="w-3.5 h-3.5" />
-                      <span>
-                        {loading
-                          ? 'Connecting to Firestore...'
-                          : isMasterGoogleTyped
-                          ? 'Sign In as Master Google Account'
-                          : 'Continue with Google Email'}
-                      </span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setShowDomainGuide((p) => !p)}
-                      className="py-2 px-2.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 dark:bg-slate-900 dark:hover:bg-slate-800 dark:border-slate-700 dark:text-slate-300 text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
-                    >
-                      <Globe className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-                      <span>Authorize GitHub Domain</span>
-                    </button>
-                  </div>
-                </form>
-
-                {showDomainGuide && (
-                  <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-[11px] text-slate-600 dark:text-slate-300 space-y-2">
-                    <div className="font-bold text-amber-700 dark:text-amber-300 flex items-center justify-between">
-                      <span>Enable Native Google Popup on GitHub Pages:</span>
-                      <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400">
-                        Project: commanding-gearbox-5w2pc
-                      </span>
-                    </div>
-                    <ol className="list-decimal list-inside space-y-1 text-slate-600 dark:text-slate-300">
-                      <li>
-                        Copy your GitHub Pages domain:{' '}
-                        <button
-                          type="button"
-                          onClick={handleCopyHostname}
-                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 font-mono text-amber-700 dark:text-amber-300 hover:border-amber-400 cursor-pointer"
-                        >
-                          <span>{currentHostname}</span>
-                          {copiedDomain ? (
-                            <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
-                          ) : (
-                            <Copy className="w-3 h-3" />
-                          )}
-                        </button>
-                      </li>
-                      <li>
-                        Open{' '}
-                        <a
-                          href="https://console.firebase.google.com/project/commanding-gearbox-5w2pc/authentication/settings"
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-amber-600 dark:text-amber-400 underline inline-flex items-center gap-1 font-semibold"
-                        >
-                          <span>Firebase Console → Auth Settings → Authorized Domains</span>
-                          <ExternalLink className="w-3 h-3" />
-                        </a>
-                      </li>
-                      <li>
-                        Click <strong>Add domain</strong>, paste <code className="text-amber-700 dark:text-amber-300">{currentHostname}</code>, and click <strong>Add</strong>.
-                      </li>
-                    </ol>
-                  </div>
-                )}
-              </div>
-            )}
+            <button
+              type="button"
+              onClick={handleGoogleLogin}
+              disabled={loading || bootstrapInfo?.serverReachable === false}
+              className="w-full py-2.5 px-4 rounded-xl bg-slate-50 hover:bg-slate-100 disabled:opacity-50 border border-slate-300 text-slate-700 dark:bg-slate-950 dark:hover:bg-slate-800 dark:border-slate-700 dark:text-slate-200 font-semibold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
+            >
+              <ShieldCheck className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+              <span>Continue with Google Account (Verified Firebase Auth)</span>
+            </button>
 
             <SendVideoToDriveButton
               compact

@@ -1,3 +1,5 @@
+import { buildApiUrl, getAuthHeaders } from './authAndUploadService';
+
 export interface TTSRequest {
   text: string;
   voice?: 'Kore' | 'Puck' | 'Fenrir' | 'Zephyr' | 'Charon';
@@ -14,17 +16,23 @@ export class TTSService {
   private static audioUrl: string | null = null;
 
   static async generateSpeech(req: TTSRequest): Promise<string> {
-    const res = await fetch('/api/tts', {
+    const res = await fetch(buildApiUrl('/api/tts'), {
       method: 'POST',
-      headers: {
+      headers: getAuthHeaders({
         'Content-Type': 'application/json',
-      },
+      }),
       body: JSON.stringify(req),
     });
 
     if (!res.ok) {
-      const err = await res.json().catch(() => ({ error: 'Speech generation failed' }));
-      throw new Error(err.error || `HTTP error ${res.status}`);
+      const contentType = res.headers.get('content-type') || '';
+      if (contentType.includes('application/json')) {
+        const err = await res.json().catch(() => ({ error: 'Speech generation failed' }));
+        throw new Error(err.error || `HTTP error ${res.status}`);
+      }
+      throw new Error(
+        'Gemini TTS requires the Node.js server (server.ts). Static hosts such as GitHub Pages cannot run server TTS.'
+      );
     }
 
     const data: TTSResponse = await res.json();

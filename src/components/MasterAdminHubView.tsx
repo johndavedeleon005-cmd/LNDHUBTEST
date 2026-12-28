@@ -31,6 +31,8 @@ import {
   Link2,
   RotateCcw,
   GraduationCap,
+  Download,
+  FileCheck2,
 } from 'lucide-react';
 import {
   PortalUser,
@@ -55,10 +57,19 @@ import {
   registerStaffAccount,
   parseDocumentWithAI,
   publishCustomDocument,
+  updateCustomDocument,
+  importCustomDocuments,
   removeCustomDocument,
   resetReviewQuizStatusForUser,
+  generateSecureTempPassword,
+  changeOwnPassword,
 } from '../services/authAndUploadService';
+import {
+  exportCustomSopsJson,
+  parseAndValidateSopImportJson,
+} from '../utils/sopDataEngine';
 import { SendVideoToDriveButton } from './SendVideoToDriveButton';
+import { ComplianceTrackerPanel } from './ComplianceTrackerPanel';
 
 interface MasterAdminHubViewProps {
   currentUser: PortalUser;
@@ -70,7 +81,7 @@ interface MasterAdminHubViewProps {
   onLaunchAIWithDoc: (doc: FoodSafetyDoc) => void;
   onAccountsChanged?: (pendingCount: number) => void;
   onAccountProfileUpdated?: (updatedAccount: PortalUser) => void;
-  initialSection?: 'approvals' | 'uploader' | 'readiness' | 'credentials' | null;
+  initialSection?: 'approvals' | 'compliance' | 'uploader' | 'readiness' | 'credentials' | null;
   onClearInitialSection?: () => void;
   itConfig?: ItPortalConfig;
   onOpenItHub?: () => void;
@@ -176,7 +187,7 @@ export const MasterAdminHubView: React.FC<MasterAdminHubViewProps> = ({
       : DEFAULT_POSITION_LIST;
 
   const [activeSection, setActiveSection] = useState<
-    'approvals' | 'uploader' | 'readiness' | 'credentials'
+    'approvals' | 'compliance' | 'uploader' | 'readiness' | 'credentials'
   >(initialSection || 'readiness');
 
   useEffect(() => {
@@ -206,7 +217,7 @@ export const MasterAdminHubView: React.FC<MasterAdminHubViewProps> = ({
   // Quick Add Staff / Master / IT Account by Master state
   const [newStaffName, setNewStaffName] = useState('');
   const [newStaffEmail, setNewStaffEmail] = useState('');
-  const [newStaffPassword, setNewStaffPassword] = useState('Staff2026!');
+  const [newStaffPassword, setNewStaffPassword] = useState(() => generateSecureTempPassword());
   const [newStaffPosition, setNewStaffPosition] = useState(positionList[0] || 'FOH Receptionist');
   const [newStaffBranch, setNewStaffBranch] = useState(
     branchList[0] || 'Jiangnan Hotpot - SM Mall of Asia'
@@ -214,11 +225,17 @@ export const MasterAdminHubView: React.FC<MasterAdminHubViewProps> = ({
   const [newStaffRole, setNewStaffRole] = useState<AccountRole>('staff');
   const [showAddStaffForm, setShowAddStaffForm] = useState(false);
 
+  // Password Change state for Master Account
+  const [currentPwInput, setCurrentPwInput] = useState('');
+  const [newPwInput, setNewPwInput] = useState('');
+  const [changingPw, setChangingPw] = useState(false);
+  const [pwChangeMessage, setPwChangeMessage] = useState<string | null>(null);
+
   // Send Email Invite to Register (with Compose Message & Auto Pre-Approve) state
   const [showEmailInviteComposer, setShowEmailInviteComposer] = useState(true);
   const [inviteName, setInviteName] = useState('');
   const [inviteEmail, setInviteEmail] = useState('');
-  const [invitePassword, setInvitePassword] = useState('Staff2026!');
+  const [invitePassword, setInvitePassword] = useState(() => generateSecureTempPassword());
   const [inviteBranch, setInviteBranch] = useState(
     branchList[0] || 'Jiangnan Hotpot - SM Mall of Asia'
   );
@@ -252,9 +269,100 @@ export const MasterAdminHubView: React.FC<MasterAdminHubViewProps> = ({
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
+  // Custom SOP Edit / Revision Bump & JSON Import state
+  const [editingCustomDocId, setEditingCustomDocId] = useState<string | null>(null);
+  const [editDocCode, setEditDocCode] = useState('');
+  const [editDocTitle, setEditDocTitle] = useState('');
+  const [editDocCategory, setEditDocCategory] = useState<DepartmentCategory>('Corporate & Quality');
+  const [editDocEffectiveDate, setEditDocEffectiveDate] = useState('');
+  const [editDocSummary, setEditDocSummary] = useState('');
+  const [editDocTakeawaysText, setEditDocTakeawaysText] = useState('');
+  const [editBumpRevision, setEditBumpRevision] = useState(true);
+  const [editRevisionPurpose, setEditRevisionPurpose] = useState('');
+  const [isSavingDocEdit, setIsSavingDocEdit] = useState(false);
+  const [sopManageNotice, setSopManageNotice] = useState<string | null>(null);
+  const jsonImportInputRef = useRef<HTMLInputElement | null>(null);
+
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const customDocs = documents.filter((d) => d.isCustom);
+
+  const handleStartEditCustomDoc = (docItem: FoodSafetyDoc) => {
+    setEditingCustomDocId(docItem.id);
+    setEditDocCode(docItem.code);
+    setEditDocTitle(docItem.title);
+    setEditDocCategory(docItem.category);
+    setEditDocEffectiveDate(docItem.effectiveDate);
+    setEditDocSummary(docItem.summary);
+    setEditDocTakeawaysText((docItem.keyTakeaways || []).join('\n'));
+    setEditBumpRevision(true);
+    setEditRevisionPurpose('');
+    setSopManageNotice(null);
+  };
+
+  const handleSaveCustomDocEdit = async (docItem: FoodSafetyDoc) => {
+    if (!editDocCode.trim() || !editDocTitle.trim()) {
+      setSopManageNotice('Document code and title are required.');
+      return;
+    }
+    setIsSavingDocEdit(true);
+    setSopManageNotice(null);
+    try {
+      const parsedTakeaways = editDocTakeawaysText
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter(Boolean);
+      const updated = await updateCustomDocument(
+        docItem.id,
+        {
+          code: editDocCode.trim().toUpperCase(),
+          title: editDocTitle.trim(),
+          category: editDocCategory,
+          effectiveDate: editDocEffectiveDate.trim() || docItem.effectiveDate,
+          summary: editDocSummary.trim() || docItem.summary,
+          keyTakeaways: parsedTakeaways.length > 0 ? parsedTakeaways : docItem.keyTakeaways,
+        },
+        {
+          bumpRevision: editBumpRevision,
+          revisionPurpose:
+            editRevisionPurpose.trim() || 'Updated SOP summary and compliance requirements',
+        }
+      );
+      onAddOrUpdateCustomDoc(updated);
+      setEditingCustomDocId(null);
+      setSopManageNotice(
+        `Saved ${updated.code} (Rev ${updated.revision}) and synced across Library, Print, AI & Games.`
+      );
+    } catch (err: any) {
+      setSopManageNotice(err?.message || 'Failed to update SOP document.');
+    } finally {
+      setIsSavingDocEdit(false);
+    }
+  };
+
+  const handleImportSopJsonFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setSopManageNotice(null);
+    try {
+      const text = await file.text();
+      const { documents: validated, errors } = parseAndValidateSopImportJson(text);
+      if (validated.length === 0) {
+        setSopManageNotice(errors[0] || 'No valid SOP records found in JSON file.');
+        return;
+      }
+      const result = await importCustomDocuments(validated);
+      result.documents.forEach((docItem) => onAddOrUpdateCustomDoc(docItem));
+      setSopManageNotice(
+        `Imported ${result.importedCount} SOP document${result.importedCount > 1 ? 's' : ''} successfully.${
+          errors.length > 0 ? ` Note: ${errors[0]}` : ''
+        }`
+      );
+    } catch (err: any) {
+      setSopManageNotice(err?.message || 'Could not import JSON SOP backup.');
+    }
+  };
   const pendingAccountsCount = accounts.filter((a) => a.role !== 'master' && a.status === 'pending').length;
   const readyForExamCount = accounts.filter(
     (a) => a.examReadinessStatus === 'ready_for_head_office_exam'
@@ -427,7 +535,7 @@ export const MasterAdminHubView: React.FC<MasterAdminHubViewProps> = ({
   ) => {
     const recipientLabel = nameVal.trim() || 'Team Member';
     const recipientEmail = emailVal.trim().toLowerCase() || 'staff@jiangnanhotpot.com';
-    const tempPw = pwVal.trim() || 'Staff2026!';
+    const tempPw = pwVal.trim() || '(Set a unique 8+ character password above)';
     const link = buildInviteRegistrationUrl(recipientEmail, nameVal, branchVal, posVal);
 
     return `Dear ${recipientLabel},
@@ -485,7 +593,11 @@ Master Account Administration (${MASTER_ACCOUNT_DETAILS.googleOwnerEmail})`;
   const handleMasterCreateApprovedStaff = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newStaffName.trim() || !newStaffEmail.trim() || creatingStaff) return;
-    const cleanPw = (newStaffPassword || 'Staff2026!').trim();
+    const cleanPw = newStaffPassword.trim();
+    if (cleanPw.length < 8) {
+      setUploadError('Temporary password must be at least 8 characters long.');
+      return;
+    }
     const cleanEmail = newStaffEmail.trim().toLowerCase();
     setCreatingStaff(true);
     setUploadError(null);
@@ -509,11 +621,12 @@ Master Account Administration (${MASTER_ACCOUNT_DETAILS.googleOwnerEmail})`;
         );
       }
       setSavedProfileMessage(
-        `Pre-Approved Account ready for instant login: ${cleanEmail} (Password: ${cleanPw})`
+        `Pre-Approved Account created for ${cleanEmail}. Share the one-time temporary password securely.`
       );
       setTimeout(() => setSavedProfileMessage(null), 6000);
       setNewStaffName('');
       setNewStaffEmail('');
+      setNewStaffPassword(generateSecureTempPassword());
       setShowAddStaffForm(false);
     } catch (err: any) {
       setUploadError(err.message || 'Could not create staff account.');
@@ -529,7 +642,11 @@ Master Account Administration (${MASTER_ACCOUNT_DETAILS.googleOwnerEmail})`;
       return null;
     }
     const cleanName = inviteName.trim() || cleanEmail.split('@')[0];
-    const cleanPw = (invitePassword || 'Staff2026!').trim();
+    const cleanPw = invitePassword.trim();
+    if (cleanPw.length < 8) {
+      setUploadError('Please set a unique temporary password (at least 8 characters) before sending an invite.');
+      return null;
+    }
     const desiredStatus = inviteAutoApprove ? 'approved' : 'pending';
 
     setIsSendingInvite(true);
@@ -594,8 +711,8 @@ Master Account Administration (${MASTER_ACCOUNT_DETAILS.googleOwnerEmail})`;
     await provisionInvitedAccountIfNeeded();
     setInviteStatusBanner(
       `Opened Gmail Compose for ${cleanEmail} & ${
-        inviteAutoApprove ? 'Pre-Approved account for instant login' : 'queued registration invite'
-      } (Password: ${(invitePassword || 'Staff2026!').trim()}).`
+        inviteAutoApprove ? 'Pre-Approved account with unique temporary password' : 'queued registration invite'
+      }.`
     );
     setTimeout(() => setInviteStatusBanner(null), 7000);
   };
@@ -654,7 +771,7 @@ Master Account Administration (${MASTER_ACCOUNT_DETAILS.googleOwnerEmail})`;
     setInviteStatusBanner(
       `Copied full invitation message & registration link for ${cleanEmail} and ${
         inviteAutoApprove
-          ? `PRE-APPROVED account for immediate login (Password: ${(invitePassword || 'Staff2026!').trim()})!`
+          ? 'PRE-APPROVED account with unique temporary password!'
           : 'saved pending invite!'
       }`
     );
@@ -834,7 +951,7 @@ Master Account Administration (${MASTER_ACCOUNT_DETAILS.googleOwnerEmail})`;
         />
 
         {/* Navigation Switcher inside Master Hub */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 pt-2 border-t border-slate-200 dark:border-slate-800/80">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2 pt-2 border-t border-slate-200 dark:border-slate-800/80">
           <button
             onClick={() => setActiveSection('readiness')}
             className={`py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
@@ -844,7 +961,7 @@ Master Account Administration (${MASTER_ACCOUNT_DETAILS.googleOwnerEmail})`;
             }`}
           >
             <ClipboardCheck className="w-4 h-4 shrink-0" />
-            <span>1. Exam Readiness ({readyForExamCount} Ready)</span>
+            <span>1. Exam Readiness ({readyForExamCount})</span>
           </button>
 
           <button
@@ -856,7 +973,19 @@ Master Account Administration (${MASTER_ACCOUNT_DETAILS.googleOwnerEmail})`;
             }`}
           >
             <UserCheck className="w-4 h-4 shrink-0" />
-            <span>2. Staff Approvals ({pendingAccountsCount} Pending)</span>
+            <span>2. Approvals ({pendingAccountsCount})</span>
+          </button>
+
+          <button
+            onClick={() => setActiveSection('compliance')}
+            className={`py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
+              activeSection === 'compliance'
+                ? 'bg-amber-500 text-slate-950 shadow-md'
+                : 'bg-white/90 dark:bg-slate-950/80 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-800'
+            }`}
+          >
+            <FileCheck2 className="w-4 h-4 shrink-0" />
+            <span>3. SOP Compliance</span>
           </button>
 
           <button
@@ -868,7 +997,7 @@ Master Account Administration (${MASTER_ACCOUNT_DETAILS.googleOwnerEmail})`;
             }`}
           >
             <Upload className="w-4 h-4 shrink-0" />
-            <span>3. Upload SOPs &amp; Checklists</span>
+            <span>4. SOPs &amp; Checklists</span>
           </button>
 
           <button
@@ -880,7 +1009,7 @@ Master Account Administration (${MASTER_ACCOUNT_DETAILS.googleOwnerEmail})`;
             }`}
           >
             <KeyRound className="w-4 h-4 shrink-0" />
-            <span>4. Master Credentials</span>
+            <span>5. Credentials</span>
           </button>
         </div>
       </div>
@@ -1388,81 +1517,272 @@ Master Account Administration (${MASTER_ACCOUNT_DETAILS.googleOwnerEmail})`;
 
           {/* List of Master-Uploaded Documents */}
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3 shadow-sm">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
                 <Layers className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-                <span>Master-Uploaded SOPs, Policies, Guides & Checklists ({customDocs.length})</span>
+                <span>Master-Uploaded SOPs, Policies, Guides &amp; Checklists ({customDocs.length})</span>
               </h3>
-              <span className="text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold">
-                Synced with AI & Games
-              </span>
+
+              <div className="flex items-center gap-2 flex-wrap">
+                <input
+                  ref={jsonImportInputRef}
+                  type="file"
+                  accept="application/json,.json"
+                  onChange={handleImportSopJsonFile}
+                  className="hidden"
+                />
+                <button
+                  type="button"
+                  onClick={() => jsonImportInputRef.current?.click()}
+                  className="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 border border-slate-300 dark:border-slate-700 text-[11px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                  title="Import custom SOPs from a JSON backup file"
+                >
+                  <Upload className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                  <span>Import JSON</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => exportCustomSopsJson(customDocs)}
+                  disabled={customDocs.length === 0}
+                  className="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 border border-slate-300 dark:border-slate-700 text-[11px] font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  title="Download a JSON backup of all custom uploaded SOPs"
+                >
+                  <Download className="w-3.5 h-3.5 text-red-700 dark:text-red-400" />
+                  <span>Export JSON Backup</span>
+                </button>
+              </div>
             </div>
+
+            {sopManageNotice && (
+              <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/50 text-xs font-medium text-amber-900 dark:text-amber-200 flex items-center justify-between gap-2">
+                <span>{sopManageNotice}</span>
+                <button
+                  type="button"
+                  onClick={() => setSopManageNotice(null)}
+                  className="p-1 rounded hover:bg-amber-100 dark:hover:bg-amber-900/50 cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
 
             {customDocs.length === 0 ? (
               <div className="p-6 text-center rounded-2xl bg-slate-50 dark:bg-slate-950/60 border border-dashed border-slate-300 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400 space-y-2">
-                <p>No custom documents uploaded yet. Select a sample template above or upload a file to test instant AI and Game integration!</p>
+                <p>No custom documents uploaded yet. Select a sample template above, upload a file, or import a JSON backup.</p>
               </div>
             ) : (
               <div className="space-y-2.5">
                 {customDocs.map((doc) => (
                   <div
                     key={doc.id}
-                    className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-3"
                   >
-                    <div className="space-y-1 min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-mono text-xs font-bold text-amber-800 dark:text-amber-300 bg-amber-100 dark:bg-amber-950/60 px-2 py-0.5 rounded border border-amber-300 dark:border-amber-700/50">
-                          {doc.code}
-                        </span>
-                        <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                          {doc.type.toUpperCase()} · {doc.category} · {doc.sections.length} Sections
-                        </span>
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="space-y-1 min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-mono text-xs font-bold text-amber-800 dark:text-amber-300 bg-amber-100 dark:bg-amber-950/60 px-2 py-0.5 rounded border border-amber-300 dark:border-amber-700/50">
+                            {doc.code}
+                          </span>
+                          <span className="font-mono text-[11px] font-bold text-slate-700 dark:text-slate-300">
+                            Rev {doc.revision}
+                          </span>
+                          <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                            {doc.type.toUpperCase()} · {doc.category} · {doc.sections.length} Sections
+                          </span>
+                        </div>
+                        <h4 className="text-sm font-bold text-slate-900 dark:text-white truncate">{doc.title}</h4>
+                        <p className="text-xs text-slate-600 dark:text-slate-400 line-clamp-1">{doc.summary}</p>
                       </div>
-                      <h4 className="text-sm font-bold text-slate-900 dark:text-white truncate">{doc.title}</h4>
-                      <p className="text-xs text-slate-600 dark:text-slate-400 line-clamp-1">{doc.summary}</p>
+
+                      <div className="flex items-center gap-1.5 flex-wrap shrink-0">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            editingCustomDocId === doc.id
+                              ? setEditingCustomDocId(null)
+                              : handleStartEditCustomDoc(doc)
+                          }
+                          className="px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-300 dark:border-slate-700 text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
+                          title="Edit SOP metadata, takeaways, and bump revision"
+                        >
+                          <Pencil className="w-3.5 h-3.5 text-red-700 dark:text-red-400" />
+                          <span>{editingCustomDocId === doc.id ? 'Cancel Edit' : 'Edit / Rev'}</span>
+                        </button>
+
+                        <button
+                          onClick={() => onOpenDoc(doc)}
+                          className="px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-300 dark:border-slate-700 text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
+                        >
+                          <FileText className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                          <span>Read</span>
+                        </button>
+
+                        <button
+                          onClick={() => onLaunchAIWithDoc(doc)}
+                          className="px-2.5 py-1.5 rounded-xl bg-red-50 dark:bg-red-950/70 hover:bg-red-100 dark:hover:bg-red-900 text-red-700 dark:text-red-200 border border-red-200 dark:border-red-800/60 text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
+                        >
+                          <Sparkles className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                          <span>Ask AI</span>
+                        </button>
+
+                        <button
+                          onClick={() => onLaunchGameWithDoc('receptionist', doc)}
+                          className="px-2.5 py-1.5 rounded-xl bg-amber-100 dark:bg-amber-500/20 hover:bg-amber-200 dark:hover:bg-amber-500/30 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-500/40 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                        >
+                          <ClipboardCheck className="w-3.5 h-3.5" />
+                          <span>Sim Game</span>
+                        </button>
+
+                        <button
+                          onClick={() => onLaunchGameWithDoc('hazard', doc)}
+                          className="px-2.5 py-1.5 rounded-xl bg-emerald-100 dark:bg-emerald-500/20 hover:bg-emerald-200 dark:hover:bg-emerald-500/30 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-500/40 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                        >
+                          <Gamepad2 className="w-3.5 h-3.5" />
+                          <span>8-Bit Game</span>
+                        </button>
+
+                        <button
+                          onClick={() => handleDeleteDoc(doc)}
+                          className="p-1.5 rounded-xl bg-white dark:bg-slate-900 hover:bg-red-50 dark:hover:bg-red-950 text-slate-500 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-300 border border-slate-200 dark:border-slate-800 cursor-pointer"
+                          title="Delete Uploaded Document"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </div>
 
-                    <div className="flex items-center gap-1.5 flex-wrap shrink-0">
-                      <button
-                        onClick={() => onOpenDoc(doc)}
-                        className="px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-300 dark:border-slate-700 text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
-                      >
-                        <FileText className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-                        <span>Read</span>
-                      </button>
+                    {/* Inline SOP Editor & Revision Bump Form */}
+                    {editingCustomDocId === doc.id && (
+                      <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-3 text-xs">
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                          <div>
+                            <label className="block text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 mb-1">
+                              Document Code
+                            </label>
+                            <input
+                              type="text"
+                              value={editDocCode}
+                              onChange={(e) => setEditDocCode(e.target.value)}
+                              className="w-full px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white font-mono text-xs"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 mb-1">
+                              Category
+                            </label>
+                            <select
+                              value={editDocCategory}
+                              onChange={(e) => setEditDocCategory(e.target.value as DepartmentCategory)}
+                              className="w-full px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white text-xs"
+                            >
+                              {[
+                                'Station Checklists',
+                                'Corporate & Quality',
+                                'Temperature & Cold Chain',
+                                'Allergens & Health',
+                                'Sanitation & Pest',
+                                'Receiving & Storage',
+                                'Operations & Maintenance',
+                                'Uniform & Visitor',
+                              ].map((cat) => (
+                                <option key={cat} value={cat}>
+                                  {cat}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                          <div>
+                            <label className="block text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 mb-1">
+                              Effective Date
+                            </label>
+                            <input
+                              type="text"
+                              value={editDocEffectiveDate}
+                              onChange={(e) => setEditDocEffectiveDate(e.target.value)}
+                              className="w-full px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white text-xs"
+                            />
+                          </div>
+                        </div>
 
-                      <button
-                        onClick={() => onLaunchAIWithDoc(doc)}
-                        className="px-2.5 py-1.5 rounded-xl bg-red-50 dark:bg-red-950/70 hover:bg-red-100 dark:hover:bg-red-900 text-red-700 dark:text-red-200 border border-red-200 dark:border-red-800/60 text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
-                      >
-                        <Sparkles className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-                        <span>Ask AI</span>
-                      </button>
+                        <div>
+                          <label className="block text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 mb-1">
+                            Title
+                          </label>
+                          <input
+                            type="text"
+                            value={editDocTitle}
+                            onChange={(e) => setEditDocTitle(e.target.value)}
+                            className="w-full px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white text-xs"
+                          />
+                        </div>
 
-                      <button
-                        onClick={() => onLaunchGameWithDoc('receptionist', doc)}
-                        className="px-2.5 py-1.5 rounded-xl bg-amber-100 dark:bg-amber-500/20 hover:bg-amber-200 dark:hover:bg-amber-500/30 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-500/40 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
-                      >
-                        <ClipboardCheck className="w-3.5 h-3.5" />
-                        <span>Sim Game</span>
-                      </button>
+                        <div>
+                          <label className="block text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 mb-1">
+                            Executive Summary
+                          </label>
+                          <textarea
+                            rows={2}
+                            value={editDocSummary}
+                            onChange={(e) => setEditDocSummary(e.target.value)}
+                            className="w-full px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white text-xs"
+                          />
+                        </div>
 
-                      <button
-                        onClick={() => onLaunchGameWithDoc('hazard', doc)}
-                        className="px-2.5 py-1.5 rounded-xl bg-emerald-100 dark:bg-emerald-500/20 hover:bg-emerald-200 dark:hover:bg-emerald-500/30 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-500/40 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
-                      >
-                        <Gamepad2 className="w-3.5 h-3.5" />
-                        <span>8-Bit Game</span>
-                      </button>
+                        <div>
+                          <label className="block text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 mb-1">
+                            Key Takeaways / Checklist Items (one per line)
+                          </label>
+                          <textarea
+                            rows={3}
+                            value={editDocTakeawaysText}
+                            onChange={(e) => setEditDocTakeawaysText(e.target.value)}
+                            className="w-full px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white text-xs"
+                          />
+                        </div>
 
-                      <button
-                        onClick={() => handleDeleteDoc(doc)}
-                        className="p-1.5 rounded-xl bg-white dark:bg-slate-900 hover:bg-red-50 dark:hover:bg-red-950 text-slate-500 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-300 border border-slate-200 dark:border-slate-800 cursor-pointer"
-                        title="Delete Uploaded Document"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
+                        <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2">
+                          <label className="inline-flex items-center gap-2 font-semibold text-slate-800 dark:text-slate-200 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={editBumpRevision}
+                              onChange={(e) => setEditBumpRevision(e.target.checked)}
+                              className="rounded border-slate-300 text-red-700 focus:ring-red-600"
+                            />
+                            <span>
+                              Increment Revision (Rev {doc.revision} → Rev {doc.revision + 1}) &amp; Log Revision History Entry
+                            </span>
+                          </label>
+                          {editBumpRevision && (
+                            <input
+                              type="text"
+                              value={editRevisionPurpose}
+                              onChange={(e) => setEditRevisionPurpose(e.target.value)}
+                              placeholder="Purpose of revision (e.g., Updated cold-chain logging intervals per QA audit)"
+                              className="w-full px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white text-xs"
+                            />
+                          )}
+                        </div>
+
+                        <div className="flex items-center justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setEditingCustomDocId(null)}
+                            className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-semibold cursor-pointer"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isSavingDocEdit}
+                            onClick={() => handleSaveCustomDocEdit(doc)}
+                            className="px-4 py-1.5 rounded-lg bg-red-700 hover:bg-red-600 text-white font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                          >
+                            <Save className="w-3.5 h-3.5" />
+                            <span>{isSavingDocEdit ? 'Saving...' : 'Save SOP Changes'}</span>
+                          </button>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
@@ -1606,7 +1926,7 @@ Master Account Administration (${MASTER_ACCOUNT_DETAILS.googleOwnerEmail})`;
                     type="text"
                     value={invitePassword}
                     onChange={(e) => setInvitePassword(e.target.value)}
-                    placeholder="Staff2026!"
+                    placeholder="Minimum 8 characters (unique)"
                     className="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 focus:border-emerald-500 dark:focus:border-emerald-400 rounded-xl px-3 py-2 text-xs font-mono text-emerald-700 dark:text-emerald-300 focus:outline-none"
                   />
                 </div>
@@ -2287,17 +2607,12 @@ Master Account Administration (${MASTER_ACCOUNT_DETAILS.googleOwnerEmail})`;
 
             <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
               <div>
-                <span className="text-[10px] text-slate-500 dark:text-slate-400 block">Master Password</span>
-                <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400 text-sm">
-                  {MASTER_ACCOUNT_DETAILS.password}
+                <span className="text-[10px] text-slate-500 dark:text-slate-400 block">Master Password Status</span>
+                <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400 text-xs">
+                  Protected with server-side salted scrypt hash (never shown in browser)
                 </span>
               </div>
-              <button
-                onClick={() => handleCopy(MASTER_ACCOUNT_DETAILS.password, 'm-pw')}
-                className="p-2 rounded-lg bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-transparent cursor-pointer"
-              >
-                {copiedKey === 'm-pw' ? <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400" /> : <Copy className="w-4 h-4" />}
-              </button>
+              <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
             </div>
 
             <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
@@ -2316,7 +2631,72 @@ Master Account Administration (${MASTER_ACCOUNT_DETAILS.googleOwnerEmail})`;
             </div>
           </div>
 
-          {/* Dedicated IT Hub Account Credentials & Shortcut Card */}
+          {/* Rotate Current Signed-In Admin Password */}
+          <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-3 text-xs">
+            <div className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+              <KeyRound className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+              <span>Rotate Your Account Password</span>
+            </div>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setPwChangeMessage(null);
+                if (!currentPwInput || newPwInput.trim().length < 8) {
+                  setPwChangeMessage('Enter your current password and a new password of at least 8 characters.');
+                  return;
+                }
+                setChangingPw(true);
+                try {
+                  await changeOwnPassword(currentPwInput, newPwInput);
+                  setCurrentPwInput('');
+                  setNewPwInput('');
+                  setPwChangeMessage('Password updated and re-hashed on the server.');
+                } catch (err: any) {
+                  setPwChangeMessage(err?.message || 'Failed to update password.');
+                } finally {
+                  setChangingPw(false);
+                }
+              }}
+              className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-end"
+            >
+              <div>
+                <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
+                  Current Password
+                </label>
+                <input
+                  type="password"
+                  value={currentPwInput}
+                  onChange={(e) => setCurrentPwInput(e.target.value)}
+                  placeholder="Current password"
+                  className="w-full px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white text-xs"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
+                  New Password (min 8 chars)
+                </label>
+                <input
+                  type="password"
+                  value={newPwInput}
+                  onChange={(e) => setNewPwInput(e.target.value)}
+                  placeholder="New strong password"
+                  className="w-full px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white text-xs"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={changingPw}
+                className="px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs cursor-pointer disabled:opacity-60"
+              >
+                {changingPw ? 'Updating...' : 'Update Password'}
+              </button>
+            </form>
+            {pwChangeMessage && (
+              <p className="text-[11px] font-semibold text-amber-800 dark:text-amber-300">{pwChangeMessage}</p>
+            )}
+          </div>
+
+          {/* Dedicated IT Hub Account Details & Shortcut Card */}
           <div className="p-4 rounded-2xl bg-cyan-50 dark:bg-cyan-950/30 border border-cyan-200 dark:border-cyan-500/40 space-y-3 text-xs">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div className="font-bold text-cyan-800 dark:text-cyan-300 flex items-center gap-1.5">
@@ -2362,63 +2742,41 @@ Master Account Administration (${MASTER_ACCOUNT_DETAILS.googleOwnerEmail})`;
               <div className="p-3 rounded-xl bg-white dark:bg-slate-950 border border-cyan-200 dark:border-slate-800 flex items-center justify-between">
                 <div>
                   <span className="text-[10px] text-slate-500 dark:text-slate-400 block">IT Hub Password</span>
-                  <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400">{IT_ACCOUNT_DETAILS.password}</span>
+                  <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400 text-[11px]">
+                    Set via First-Run Setup, Edit Account, or IT_ADMIN_PASSWORD env secret
+                  </span>
                 </div>
-                <button
-                  onClick={() => handleCopy(IT_ACCOUNT_DETAILS.password, 'it-pw')}
-                  className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer"
-                >
-                  {copiedKey === 'it-pw' ? <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                </button>
               </div>
             </div>
           </div>
 
-          {/* GitHub Pages & Firebase Authorized Domains Setup Card */}
+          {/* Full-Stack Node.js Hosting & Confidential Document Protection Card */}
           <div className="p-4 rounded-2xl bg-amber-50 dark:bg-slate-950 border border-amber-200 dark:border-amber-500/40 space-y-2.5 text-xs">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div className="font-bold text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
                 <ShieldCheck className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-                <span>GitHub Pages &amp; Firebase Authorized Domains Setup</span>
+                <span>Full-Stack Node.js Hosting &amp; Confidential SOP Protection</span>
               </div>
               <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400">
-                Firebase Project ID: commanding-gearbox-5w2pc
+                Server Entry: server.ts
               </span>
             </div>
             <p className="text-slate-700 dark:text-slate-300 leading-relaxed">
-              Portal Email/Password Sign-In, Staff Account Creation (&quot;I AGREE&quot;), and Google Email Cloud Sign-In work automatically on GitHub Pages via Firestore without domain popup restrictions. To also enable the 1-click Google OAuth Popup on GitHub Pages (<code className="text-amber-700 dark:text-amber-300 font-semibold">johndavedeleon005.github.io</code>), add your GitHub Pages domain to Firebase Authorized Domains:
+              Confidential SOP PDFs are stored outside the public folder and streamed only through authenticated server routes (<code className="text-amber-700 dark:text-amber-300 font-semibold">/api/documents/pdf/:filename</code>). Account sign-in, role-based access controls, Compliance AI, and Gemini Voice require a Node.js host (such as Google Cloud Run, Render, Railway, or Fly.io) running <code className="text-amber-700 dark:text-amber-300 font-semibold">server.ts</code> with <code className="text-amber-700 dark:text-amber-300 font-semibold">GEMINI_API_KEY</code> and <code className="text-amber-700 dark:text-amber-300 font-semibold">SESSION_SECRET</code> configured. Static-only hosts like GitHub Pages cannot run the backend server.
             </p>
-            <div className="flex flex-wrap items-center gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() =>
-                  handleCopy(
-                    typeof window !== 'undefined' && window.location.hostname.includes('github.io')
-                      ? window.location.hostname
-                      : 'johndavedeleon005.github.io',
-                    'gh-domain'
-                  )
-                }
-                className="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-300 dark:border-slate-700 text-amber-800 dark:text-amber-300 font-mono font-bold text-xs flex items-center gap-1.5 cursor-pointer"
-              >
-                {copiedKey === 'gh-domain' ? (
-                  <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                ) : (
-                  <Copy className="w-3.5 h-3.5" />
-                )}
-                <span>Copy Domain: johndavedeleon005.github.io</span>
-              </button>
-              <a
-                href="https://console.firebase.google.com/project/commanding-gearbox-5w2pc/authentication/settings"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs inline-flex items-center gap-1.5"
-              >
-                <span>Open Firebase Auth Authorized Domains</span>
-              </a>
-            </div>
           </div>
         </div>
+      )}
+
+      {/* =====================================================================
+          SECTION 3: BRANCH SOP COMPLIANCE & REVISION SIGN-OFF MATRIX
+         ===================================================================== */}
+      {activeSection === 'compliance' && (
+        <ComplianceTrackerPanel
+          documents={documents}
+          branches={branchList}
+          onOpenDoc={onOpenDoc}
+        />
       )}
 
     </div>

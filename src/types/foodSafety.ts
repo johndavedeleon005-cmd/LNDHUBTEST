@@ -219,3 +219,30 @@ export interface ComplianceStats {
   bookmarkedCount: number;
 }
 
+export interface SopAcknowledgmentRecord {
+  docId: string;
+  docCode?: string;
+  revision: number;
+  acknowledgedAt: string;
+}
+
+export interface UserProgressState {
+  uid: string;
+  acknowledgments: Record<string, SopAcknowledgmentRecord>;
+  bookmarks: string[];
+  updatedAt: string;
+}
+
+export interface ComplianceStaffSummary {
+  uid: string;
+  email: string;
+  displayName: string;
+  position: string;
+  branch: string;
+  role: AccountRole;
+  status: AccountStatus;
+  acknowledgments: Record<string, SopAcknowledgmentRecord>;
+  updatedAt?: string;
+}
+
+

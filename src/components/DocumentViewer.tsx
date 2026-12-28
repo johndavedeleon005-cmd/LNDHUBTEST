@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
-import { FoodSafetyDoc, QuizQuestion } from '../types/foodSafety';
+import { FoodSafetyDoc, QuizQuestion, SopAcknowledgmentRecord } from '../types/foodSafety';
 import {
   ArrowLeft,
   FileText,
@@ -28,9 +28,15 @@ import {
   X,
   ChevronRight,
   Link2,
+  Printer,
 } from 'lucide-react';
 import { TTSService } from '../services/ttsService';
 import { StoreDocumentLockModal } from './StoreDocumentLockModal';
+import {
+  OfficialSopPrintSheet,
+  OfficialSopPrintPreviewModal,
+} from './OfficialSopPrintSheet';
+import { findRelatedSopDocuments, formatAckTimestamp } from '../utils/sopDataEngine';
 
 interface DocumentViewerProps {
   doc: FoodSafetyDoc;
@@ -38,6 +44,8 @@ interface DocumentViewerProps {
   isBookmarked: boolean;
   onToggleBookmark: (id: string) => void;
   isRead: boolean;
+  ackStatus?: 'current' | 'outdated' | 'unread';
+  ackRecord?: SopAcknowledgmentRecord;
   onToggleRead: (id: string) => void;
   staffName: string;
   staffPosition?: string;
@@ -53,6 +61,8 @@ export const DocumentViewer: React.FC<DocumentViewerProps> = ({
   isBookmarked,
   onToggleBookmark,
   isRead,
+  ackStatus,
+  ackRecord,
   onToggleRead,
   staffName,
   staffPosition = 'Kitchen Shift Lead',
@@ -61,6 +71,7 @@ export const DocumentViewer: React.FC<DocumentViewerProps> = ({
   allDocuments = [],
   onSelectDoc,
 }) => {
+  const effectiveAckStatus = ackStatus ?? (isRead ? 'current' : 'unread');
   const [activeSubTab, setActiveSubTab] = useState<'text' | 'pdf' | 'quiz' | 'signatories'>('text');
   const [relatedSearchQuery, setRelatedSearchQuery] = useState('');
 
@@ -71,42 +82,11 @@ export const DocumentViewer: React.FC<DocumentViewerProps> = ({
     setRelatedSearchQuery('');
   }, [doc.id]);
 
-  // Compute related documents based on search query or shared category/tags
-  const relatedDocuments = useMemo(() => {
-    const others = allDocuments.filter((d) => d.id !== doc.id);
-    const q = relatedSearchQuery.trim().toLowerCase();
-
-    if (q) {
-      return others
-        .filter((d) => {
-          const inCode = d.code.toLowerCase().includes(q);
-          const inTitle = d.title.toLowerCase().includes(q);
-          const inSummary = d.summary.toLowerCase().includes(q);
-          const inCat = d.category.toLowerCase().includes(q);
-          const inTags = d.tags.some((t) => t.toLowerCase().includes(q));
-          const inTakeaways = d.keyTakeaways.some((t) => t.toLowerCase().includes(q));
-          return inCode || inTitle || inSummary || inCat || inTags || inTakeaways;
-        })
-        .slice(0, 6);
-    }
-
-    // Score by shared category and shared tags
-    return [...others]
-      .map((candidate) => {
-        let score = 0;
-        if (candidate.category === doc.category) score += 5;
-        const sharedTags = candidate.tags.filter((t) =>
-          doc.tags.some((dt) => dt.toLowerCase() === t.toLowerCase())
-        ).length;
-        score += sharedTags * 2;
-        if (candidate.type === 'guide') score += 1;
-        return { doc: candidate, score };
-      })
-      .filter((item) => item.score > 0)
-      .sort((a, b) => b.score - a.score)
-      .slice(0, 6)
-      .map((item) => item.doc);
-  }, [allDocuments, doc, relatedSearchQuery]);
+  // Compute related documents using deep full-text search & category/tag relevance
+  const relatedDocuments = useMemo(
+    () => findRelatedSopDocuments(doc, allDocuments, relatedSearchQuery, 6),
+    [allDocuments, doc, relatedSearchQuery]
+  );
 
   // TTS State
   const [ttsLoading, setTtsLoading] = useState(false);
@@ -121,6 +101,18 @@ export const DocumentViewer: React.FC<DocumentViewerProps> = ({
   const [quizSubmitted, setQuizSubmitted] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [isLockModalOpen, setIsLockModalOpen] = useState(false);
+  const [isPrintPreviewOpen, setIsPrintPreviewOpen] = useState(false);
+  const [printMode, setPrintMode] = useState<'full' | 'compact'>('full');
+  const [showPrintWatermark, setShowPrintWatermark] = useState(true);
+
+  const handlePrintOfficialSop = () => {
+    const prevTitle = document.title;
+    document.title = `${doc.code} - ${doc.title} (Official SOP Summary)`;
+    window.print();
+    setTimeout(() => {
+      document.title = prevTitle;
+    }, 500);
+  };
 
   // Cleanup audio on unmount or doc change
   useEffect(() => {
@@ -219,7 +211,8 @@ export const DocumentViewer: React.FC<DocumentViewerProps> = ({
   };
 
   return (
-    <div className="min-h-full pb-24 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 animate-fadeIn">
+    <>
+    <div className="min-h-full pb-24 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 animate-fadeIn print:hidden">
       {/* Top sticky navigation bar */}
       <div className="sticky top-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-4 py-3 flex items-center justify-between gap-2 shadow-sm">
         <button
@@ -230,7 +223,18 @@ export const DocumentViewer: React.FC<DocumentViewerProps> = ({
           <span>Back to Library</span>
         </button>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5 flex-wrap justify-end">
+          {/* Print Official SOP Button */}
+          <button
+            type="button"
+            onClick={() => setIsPrintPreviewOpen(true)}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-red-700 hover:bg-red-600 text-white text-xs font-bold active:scale-95 transition-all shadow-sm cursor-pointer"
+            title="Format and print an official printer-friendly SOP summary sheet"
+          >
+            <Printer className="w-3.5 h-3.5 shrink-0" />
+            <span>Print Official SOP</span>
+          </button>
+
           {/* Share */}
           <button
             onClick={handleShare}
@@ -601,28 +605,77 @@ export const DocumentViewer: React.FC<DocumentViewerProps> = ({
               ))}
             </div>
 
-            {/* Staff Compliance Acknowledgment Box */}
-            <div className="bg-gradient-to-r from-emerald-50 via-white to-emerald-50 dark:from-emerald-950/40 dark:via-slate-900 dark:to-emerald-950/40 border border-emerald-200 dark:border-emerald-800/50 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-sm">
-              <div>
+            {/* Staff Compliance Acknowledgment Box (Revision-Locked & Server-Synced) */}
+            <div
+              className={`rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-sm border ${
+                effectiveAckStatus === 'outdated'
+                  ? 'bg-gradient-to-r from-amber-50 via-white to-amber-50 dark:from-amber-950/40 dark:via-slate-900 dark:to-amber-950/40 border-amber-300 dark:border-amber-700/70'
+                  : 'bg-gradient-to-r from-emerald-50 via-white to-emerald-50 dark:from-emerald-950/40 dark:via-slate-900 dark:to-emerald-950/40 border-emerald-200 dark:border-emerald-800/50'
+              }`}
+            >
+              <div className="space-y-1">
                 <h4 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                  <span>Mandatory Policy Read & Sign-Off</span>
+                  {effectiveAckStatus === 'outdated' ? (
+                    <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                  ) : (
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                  )}
+                  <span>
+                    {effectiveAckStatus === 'outdated'
+                      ? `Updated Policy — Re-sign Required (Rev ${doc.revision})`
+                      : 'Mandatory Policy Read & Sign-Off'}
+                  </span>
                 </h4>
-                <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
-                  Confirm that you have reviewed and will comply with all instructions in {doc.code}.
-                </p>
+                {effectiveAckStatus === 'outdated' ? (
+                  <p className="text-xs text-amber-900 dark:text-amber-200 leading-relaxed">
+                    Policy updated from <strong>Rev {ackRecord?.revision ?? '?'}</strong>
+                    {ackRecord?.acknowledgedAt
+                      ? ` (signed ${formatAckTimestamp(ackRecord.acknowledgedAt)})`
+                      : ''}{' '}
+                    to <strong>Rev {doc.revision}</strong>. Please review and re-acknowledge to stay compliant.
+                  </p>
+                ) : effectiveAckStatus === 'current' ? (
+                  <p className="text-xs text-emerald-800 dark:text-emerald-300 leading-relaxed">
+                    Signed for <strong>Rev {ackRecord?.revision ?? doc.revision}</strong>
+                    {ackRecord?.acknowledgedAt
+                      ? ` · ${formatAckTimestamp(ackRecord.acknowledgedAt)}`
+                      : ''}{' '}
+                    (synced to your account).
+                  </p>
+                ) : (
+                  <p className="text-xs text-slate-600 dark:text-slate-400">
+                    Confirm that you have reviewed and will comply with all instructions in {doc.code} (Rev {doc.revision}).
+                  </p>
+                )}
               </div>
 
               <button
+                type="button"
                 onClick={() => onToggleRead(doc.id)}
                 className={`px-4 py-2.5 rounded-xl font-bold text-xs flex items-center gap-2 transition-all active:scale-95 flex-shrink-0 cursor-pointer ${
-                  isRead
-                    ? 'bg-emerald-600 text-white shadow-lg shadow-emerald-600/20 dark:shadow-emerald-950/50'
-                    : 'bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 dark:border-slate-700'
+                  effectiveAckStatus === 'current'
+                    ? 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-600/20 dark:shadow-emerald-950/50'
+                    : effectiveAckStatus === 'outdated'
+                    ? 'bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-md'
+                    : 'bg-slate-900 hover:bg-slate-800 text-white dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-100 border border-slate-700'
                 }`}
               >
-                <CheckCircle2 className={`w-4 h-4 ${isRead ? 'text-white' : 'text-slate-500 dark:text-slate-400'}`} />
-                <span>{isRead ? 'Signed & Acknowledged' : 'Mark as Read & Understood'}</span>
+                {effectiveAckStatus === 'outdated' ? (
+                  <AlertTriangle className="w-4 h-4 text-slate-950" />
+                ) : (
+                  <CheckCircle2
+                    className={`w-4 h-4 ${
+                      effectiveAckStatus === 'current' ? 'text-white' : 'text-emerald-400'
+                    }`}
+                  />
+                )}
+                <span>
+                  {effectiveAckStatus === 'current'
+                    ? `Signed Rev ${doc.revision}`
+                    : effectiveAckStatus === 'outdated'
+                    ? `Re-acknowledge Rev ${doc.revision}`
+                    : `Sign Off Rev ${doc.revision}`}
+                </span>
               </button>
             </div>
           </div>
@@ -989,5 +1042,40 @@ export const DocumentViewer: React.FC<DocumentViewerProps> = ({
         onReadDigitalText={() => setActiveSubTab('text')}
       />
     </div>
+
+    {/* Print Preview Modal (Screen Only) */}
+    <OfficialSopPrintPreviewModal
+      isOpen={isPrintPreviewOpen}
+      doc={doc}
+      staffName={staffName}
+      staffPosition={staffPosition}
+      staffBranch={staffBranch}
+      isRead={effectiveAckStatus === 'current'}
+      ackStatus={effectiveAckStatus}
+      ackRecord={ackRecord}
+      printMode={printMode}
+      onChangePrintMode={setPrintMode}
+      showWatermark={showPrintWatermark}
+      onToggleWatermark={() => setShowPrintWatermark((prev) => !prev)}
+      onClose={() => setIsPrintPreviewOpen(false)}
+      onTriggerPrint={handlePrintOfficialSop}
+    />
+
+    {/* Dedicated Printer-Only Clean Summary Sheet */}
+    <div className="hidden print:block bg-white text-slate-900 w-full">
+      <OfficialSopPrintSheet
+        doc={doc}
+        staffName={staffName}
+        staffPosition={staffPosition}
+        staffBranch={staffBranch}
+        isRead={effectiveAckStatus === 'current'}
+        ackStatus={effectiveAckStatus}
+        ackRecord={ackRecord}
+        mode={printMode}
+        showWatermark={showPrintWatermark}
+        isPrintOutput={true}
+      />
+    </div>
+    </>
   );
 };

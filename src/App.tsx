@@ -5,6 +5,7 @@ import {
   DepartmentCategory,
   PortalUser,
   ItPortalConfig,
+  SopAcknowledgmentRecord,
 } from './types/foodSafety';
 import { INITIAL_FOOD_SAFETY_DOCUMENTS } from './data/foodSafetyDocuments';
 import { AndroidHeader } from './components/AndroidHeader';
@@ -41,6 +42,9 @@ import {
   normalizePortalUser,
   getLocalItPortalConfig,
   subscribeToItPortalConfig,
+  fetchMyUserProgress,
+  setSopAcknowledgment,
+  setSopBookmark,
 } from './services/authAndUploadService';
 import {
   Search,
@@ -68,7 +72,16 @@ import {
   Megaphone,
   Sun,
   Moon,
+  ArrowUpDown,
+  Download,
 } from 'lucide-react';
+import {
+  searchAndSortSopDocuments,
+  computeSopCatalogMetrics,
+  exportSopRegisterCsv,
+  getSopAckStatus,
+  SopSortOption,
+} from './utils/sopDataEngine';
 
 export default function App() {
   // Authentication & Approval State
@@ -77,7 +90,7 @@ export default function App() {
   const [pendingApprovalsCount, setPendingApprovalsCount] = useState<number>(0);
   const [pendingAccountsList, setPendingAccountsList] = useState<PortalUser[]>([]);
   const [initialMasterSection, setInitialMasterSection] = useState<
-    'readiness' | 'approvals' | 'uploader' | 'credentials' | null
+    'readiness' | 'approvals' | 'compliance' | 'uploader' | 'credentials' | null
   >(null);
   const [itConfig, setItConfig] = useState<ItPortalConfig>(() => getLocalItPortalConfig());
   const [initialItSection, setInitialItSection] = useState<
@@ -147,49 +160,35 @@ export default function App() {
   const [selectedCategory, setSelectedCategory] = useState<DepartmentCategory>('All');
   const [showOnlyBookmarks, setShowOnlyBookmarks] = useState(false);
   const [showOnlyUnread, setShowOnlyUnread] = useState(false);
+  const [sortBy, setSortBy] = useState<SopSortOption>('smart');
 
-  // Bookmarks state
-  const [bookmarkedIds, setBookmarkedIds] = useState<string[]>(() => {
-    try {
-      const saved = localStorage.getItem('ikqa_bookmarks');
-      return saved ? JSON.parse(saved) : ['ikqap-003', 'ikqap-015', 'ikqa-sop-010'];
-    } catch {
-      return ['ikqap-003', 'ikqap-015'];
-    }
-  });
+  // Server-synced per-user bookmarks & revision-locked SOP acknowledgments (never shared via global localStorage)
+  const [bookmarkedIds, setBookmarkedIds] = useState<string[]>([]);
+  const [userAcknowledgments, setUserAcknowledgments] = useState<
+    Record<string, SopAcknowledgmentRecord>
+  >({});
+  const [progressSyncError, setProgressSyncError] = useState<string | null>(null);
 
-  // Read Acknowledgments
-  const [readDocIds, setReadDocIds] = useState<string[]>(() => {
-    try {
-      const saved = localStorage.getItem('ikqa_read_docs');
-      return saved ? JSON.parse(saved) : ['ikqap-001', 'ikqap-003'];
-    } catch {
-      return ['ikqap-001'];
-    }
-  });
+  // Derived revision-aware read & outdated document IDs for current user
+  const readDocIds = useMemo(
+    () =>
+      documents
+        .filter((d) => getSopAckStatus(d, userAcknowledgments).status === 'current')
+        .map((d) => d.id),
+    [documents, userAcknowledgments]
+  );
+  const outdatedDocIds = useMemo(
+    () =>
+      documents
+        .filter((d) => getSopAckStatus(d, userAcknowledgments).status === 'outdated')
+        .map((d) => d.id),
+    [documents, userAcknowledgments]
+  );
 
-  // Staff Info: Name, Position & Branch (auto-synced when user signs in)
-  const [staffName, setStaffName] = useState(() => {
-    try {
-      return localStorage.getItem('ikqa_staff_name') || 'Maria Santos';
-    } catch {
-      return 'Maria Santos';
-    }
-  });
-  const [staffPosition, setStaffPosition] = useState(() => {
-    try {
-      return localStorage.getItem('ikqa_staff_position') || 'Kitchen Shift Lead';
-    } catch {
-      return 'Kitchen Shift Lead';
-    }
-  });
-  const [staffBranch, setStaffBranch] = useState(() => {
-    try {
-      return localStorage.getItem('ikqa_staff_branch') || 'Jiangnan Hotpot - SM Mall of Asia';
-    } catch {
-      return 'Jiangnan Hotpot - SM Mall of Asia';
-    }
-  });
+  // Staff Info: Name, Position & Branch (strictly synced to the signed-in account, no cross-user defaults)
+  const [staffName, setStaffName] = useState(() => currentUser?.displayName || '');
+  const [staffPosition, setStaffPosition] = useState(() => currentUser?.position || '');
+  const [staffBranch, setStaffBranch] = useState(() => currentUser?.branch || '');
 
   // Frame Simulation State (phone frame vs desktop)
   const [isPhoneFrame, setIsPhoneFrame] = useState(false);
@@ -383,41 +382,50 @@ export default function App() {
       setStaffName(currentUser.displayName || 'Staff Member');
       setStaffPosition(currentUser.position || 'Restaurant Staff');
       setStaffBranch(currentUser.branch || 'Jiangnan Hotpot - SM Mall of Asia');
+    } else {
+      setStaffName('');
+      setStaffPosition('');
+      setStaffBranch('');
     }
-  }, [currentUser?.displayName, currentUser?.position, currentUser?.branch]);
+  }, [currentUser?.uid, currentUser?.displayName, currentUser?.position, currentUser?.branch]);
 
-  // Persist bookmarks
+  // Load per-user SOP acknowledgments & bookmarks from server strictly scoped to signed-in UID
   useEffect(() => {
-    try {
-      localStorage.setItem('ikqa_bookmarks', JSON.stringify(bookmarkedIds));
-    } catch {
-      // Ignore storage errors in private/restricted browsers
+    let cancelled = false;
+    if (!currentUser || !isApprovedUser) {
+      setUserAcknowledgments({});
+      setBookmarkedIds([]);
+      setProgressSyncError(null);
+      return;
     }
-  }, [bookmarkedIds]);
 
-  // Persist read documents
-  useEffect(() => {
-    try {
-      localStorage.setItem('ikqa_read_docs', JSON.stringify(readDocIds));
-    } catch {
-      // Ignore storage errors in private/restricted browsers
-    }
-  }, [readDocIds]);
+    // Clear previous account's in-memory progress immediately before loading the new UID
+    setUserAcknowledgments({});
+    setBookmarkedIds([]);
+    setProgressSyncError(null);
 
-  // Persist staff profile
-  useEffect(() => {
-    try {
-      localStorage.setItem('ikqa_staff_name', staffName);
-      localStorage.setItem('ikqa_staff_position', staffPosition);
-      localStorage.setItem('ikqa_staff_branch', staffBranch);
-    } catch {
-      // Ignore storage errors in private/restricted browsers
-    }
-  }, [staffName, staffPosition, staffBranch]);
+    fetchMyUserProgress()
+      .then((progress) => {
+        if (cancelled) return;
+        setUserAcknowledgments(progress.acknowledgments || {});
+        setBookmarkedIds(progress.bookmarks || []);
+      })
+      .catch((err: any) => {
+        if (cancelled) return;
+        setProgressSyncError(err?.message || 'Unable to sync SOP sign-offs from server.');
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [currentUser?.uid, isApprovedUser]);
 
   // Handlers
   const handleAuthenticated = (user: PortalUser) => {
     const normalized = normalizePortalUser(user);
+    setUserAcknowledgments({});
+    setBookmarkedIds([]);
+    setProgressSyncError(null);
     setCurrentUser(normalized);
     setStaffName(normalized.displayName);
     setStaffPosition(normalized.position);
@@ -432,6 +440,12 @@ export default function App() {
   const handleSignOut = async () => {
     await signOutPortalUser();
     setCurrentUser(null);
+    setUserAcknowledgments({});
+    setBookmarkedIds([]);
+    setProgressSyncError(null);
+    setStaffName('');
+    setStaffPosition('');
+    setStaffBranch('');
     setActiveTab('dashboard');
     setSelectedDoc(null);
   };
@@ -456,17 +470,61 @@ export default function App() {
     }
   };
 
-  const handleToggleBookmark = (id: string, e?: React.MouseEvent) => {
+  const handleToggleBookmark = async (id: string, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
+    if (!currentUser || !isApprovedUser) return;
+    const prevBookmarks = bookmarkedIds;
+    const willBookmark = !prevBookmarks.includes(id);
+    setProgressSyncError(null);
     setBookmarkedIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+      willBookmark ? (prev.includes(id) ? prev : [...prev, id]) : prev.filter((item) => item !== id)
     );
+    try {
+      const result = await setSopBookmark({ docId: id, bookmarked: willBookmark });
+      setBookmarkedIds(result.bookmarks);
+    } catch (err: any) {
+      setBookmarkedIds(prevBookmarks);
+      setProgressSyncError(err?.message || 'Could not save bookmark on the server.');
+    }
   };
 
-  const handleToggleRead = (id: string) => {
-    setReadDocIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
-    );
+  const handleToggleRead = async (id: string) => {
+    if (!currentUser || !isApprovedUser) return;
+    const targetDoc = documents.find((d) => d.id === id);
+    if (!targetDoc) return;
+
+    const prevAcks = userAcknowledgments;
+    const currentStatus = getSopAckStatus(targetDoc, prevAcks).status;
+    const willAcknowledge = currentStatus !== 'current';
+
+    setProgressSyncError(null);
+    setUserAcknowledgments((prev) => {
+      const next = { ...prev };
+      if (willAcknowledge) {
+        next[id] = {
+          docId: id,
+          docCode: targetDoc.code,
+          revision: targetDoc.revision,
+          acknowledgedAt: new Date().toISOString(),
+        };
+      } else {
+        delete next[id];
+      }
+      return next;
+    });
+
+    try {
+      const result = await setSopAcknowledgment({
+        docId: id,
+        docCode: targetDoc.code,
+        revision: targetDoc.revision,
+        acknowledged: willAcknowledge,
+      });
+      setUserAcknowledgments(result.acknowledgments);
+    } catch (err: any) {
+      setUserAcknowledgments(prevAcks);
+      setProgressSyncError(err?.message || 'Could not save SOP sign-off on the server.');
+    }
   };
 
   const handleAgreeNDA = () => {
@@ -519,43 +577,49 @@ export default function App() {
     setPendingDocToView(null);
   };
 
-  // Filtered documents
-  const filteredDocuments = useMemo(() => {
-    return documents.filter((doc) => {
-      if (selectedType !== 'all' && doc.type !== selectedType) return false;
-      if (selectedCategory !== 'All' && doc.category !== selectedCategory) return false;
-      if (showOnlyBookmarks && !bookmarkedIds.includes(doc.id)) return false;
-      if (showOnlyUnread && readDocIds.includes(doc.id)) return false;
+  // Deep full-text SOP search, weighted relevance ranking & structured sorting
+  const filteredResults = useMemo(
+    () =>
+      searchAndSortSopDocuments(documents, {
+        searchQuery,
+        selectedType,
+        selectedCategory,
+        showOnlyBookmarks,
+        showOnlyUnread,
+        sortBy,
+        bookmarkedIds,
+        readDocIds,
+      }),
+    [
+      documents,
+      selectedType,
+      selectedCategory,
+      showOnlyBookmarks,
+      showOnlyUnread,
+      searchQuery,
+      sortBy,
+      bookmarkedIds,
+      readDocIds,
+    ]
+  );
 
-      if (searchQuery.trim()) {
-        const query = searchQuery.toLowerCase().trim();
-        const inCode = doc.code.toLowerCase().includes(query);
-        const inTitle = doc.title.toLowerCase().includes(query);
-        const inSummary = doc.summary.toLowerCase().includes(query);
-        const inTakeaways = doc.keyTakeaways.some((t) => t.toLowerCase().includes(query));
-        const inTags = doc.tags.some((tag) => tag.toLowerCase().includes(query));
-        return inCode || inTitle || inSummary || inTakeaways || inTags;
-      }
+  const filteredDocuments = useMemo(
+    () => filteredResults.map((item) => item.doc),
+    [filteredResults]
+  );
 
-      return true;
-    });
-  }, [
-    documents,
-    selectedType,
-    selectedCategory,
-    showOnlyBookmarks,
-    showOnlyUnread,
-    searchQuery,
-    bookmarkedIds,
-    readDocIds,
-  ]);
+  // Catalog-wide & per-category SOP compliance metrics
+  const catalogMetrics = useMemo(
+    () => computeSopCatalogMetrics(documents, readDocIds),
+    [documents, readDocIds]
+  );
 
   // Document Counts
-  const policiesCount = documents.filter((d) => d.type === 'policy').length;
-  const sopsCount = documents.filter((d) => d.type === 'sop').length;
-  const guidesCount = documents.filter((d) => d.type === 'guide').length;
-  const checklistsCount = documents.filter((d) => d.type === 'checklist').length;
-  const customUploadedCount = documents.filter((d) => d.isCustom).length;
+  const policiesCount = catalogMetrics.byType.policy;
+  const sopsCount = catalogMetrics.byType.sop;
+  const guidesCount = catalogMetrics.byType.guide;
+  const checklistsCount = catalogMetrics.byType.checklist;
+  const customUploadedCount = catalogMetrics.customCount;
 
   // STRICT PRIVATE HUB GATEKEEPER:
   // Zero hub content, headers, documents, or modals are rendered unless the user is signed in AND approved (or Master / IT Account)
@@ -575,16 +639,17 @@ export default function App() {
   const firstName = (staffName || currentUser?.displayName || 'Team Member').trim().split(/\s+/)[0];
 
   return (
-    <div className="min-h-screen bg-slate-100/70 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex justify-center selection:bg-red-700 selection:text-white transition-colors duration-200">
+    <div className="min-h-screen bg-slate-100/70 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex justify-center selection:bg-red-700 selection:text-white transition-colors duration-200 print:block print:bg-white print:text-slate-900">
       {/* App Container - Full Corporate Workspace or Simulated Phone Frame */}
       <div
-        className={`w-full transition-all duration-300 flex flex-col min-h-screen ${
+        className={`w-full transition-all duration-300 flex flex-col min-h-screen print:block print:max-w-none print:my-0 print:rounded-none print:border-0 print:shadow-none print:overflow-visible print:bg-white ${
           isPhoneFrame
             ? 'max-w-md my-4 rounded-[36px] border-[10px] border-slate-300 dark:border-slate-800 shadow-2xl overflow-hidden ring-1 ring-slate-200 dark:ring-slate-700/60 bg-slate-50 dark:bg-slate-950'
             : 'max-w-[1400px] bg-slate-50 dark:bg-slate-950 xl:border-x border-slate-200 dark:border-slate-800'
         }`}
       >
         {/* Header */}
+        <div className="print:hidden">
         <AndroidHeader
           onSearchClick={() => {
             if (activeTab !== 'library') setActiveTab('library');
@@ -630,10 +695,12 @@ export default function App() {
           themeMode={themeMode}
           onToggleTheme={handleToggleTheme}
         />
+        </div>
 
         {/* Workspace Body: Persistent Desktop Sidebar + Main Content Viewport */}
-        <div className="flex-1 flex min-h-0">
+        <div className="flex-1 flex min-h-0 print:block">
           {!isPhoneFrame && (
+            <div className="print:hidden">
             <CorporateSidebarNav
               activeTab={activeTab}
               onTabChange={(tab) => {
@@ -648,9 +715,10 @@ export default function App() {
               readCount={readDocIds.length}
               isExamReady={currentUser?.examReadinessStatus === 'ready_for_head_office_exam'}
             />
+            </div>
           )}
 
-          <main className="flex-1 min-w-0 overflow-y-auto">
+          <main className="flex-1 min-w-0 overflow-y-auto print:overflow-visible">
           {/* If a document is selected, render DocumentViewer */}
           {selectedDoc ? (
             <DocumentViewer
@@ -659,6 +727,8 @@ export default function App() {
               isBookmarked={bookmarkedIds.includes(selectedDoc.id)}
               onToggleBookmark={handleToggleBookmark}
               isRead={readDocIds.includes(selectedDoc.id)}
+              ackStatus={getSopAckStatus(selectedDoc, userAcknowledgments).status}
+              ackRecord={userAcknowledgments[selectedDoc.id]}
               onToggleRead={handleToggleRead}
               staffName={staffName}
               staffPosition={staffPosition}
@@ -1167,7 +1237,7 @@ export default function App() {
                       </button>
                     </div>
 
-                    {/* Clean Category Filter Row */}
+                    {/* Clean Category Filter Row with Reviewed Progress Counters */}
                     <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar text-xs">
                       {[
                         'All',
@@ -1179,20 +1249,37 @@ export default function App() {
                         'Operations & Maintenance',
                         'Uniform & Visitor',
                         'Corporate & Quality',
-                      ].map((cat) => (
-                        <button
-                          key={cat}
-                          type="button"
-                          onClick={() => setSelectedCategory(cat as DepartmentCategory)}
-                          className={`px-2.5 py-1 rounded-md whitespace-nowrap text-xs font-medium transition-colors cursor-pointer border ${
-                            selectedCategory === cat
-                              ? 'bg-red-700 text-white border-red-700'
-                              : 'bg-white text-slate-600 hover:text-slate-900 border-slate-200 dark:bg-slate-900 dark:text-slate-400 dark:hover:text-slate-200 dark:border-slate-800'
-                          }`}
-                        >
-                          {cat}
-                        </button>
-                      ))}
+                      ].map((cat) => {
+                        const catStat =
+                          cat === 'All'
+                            ? { read: catalogMetrics.readCount, total: catalogMetrics.total }
+                            : catalogMetrics.byCategory[cat];
+                        return (
+                          <button
+                            key={cat}
+                            type="button"
+                            onClick={() => setSelectedCategory(cat as DepartmentCategory)}
+                            className={`px-2.5 py-1 rounded-md whitespace-nowrap text-xs font-medium transition-colors cursor-pointer border inline-flex items-center gap-1.5 ${
+                              selectedCategory === cat
+                                ? 'bg-red-700 text-white border-red-700'
+                                : 'bg-white text-slate-600 hover:text-slate-900 border-slate-200 dark:bg-slate-900 dark:text-slate-400 dark:hover:text-slate-200 dark:border-slate-800'
+                            }`}
+                          >
+                            <span>{cat}</span>
+                            {catStat && catStat.total > 0 && (
+                              <span
+                                className={`font-mono text-[10px] tabular-nums ${
+                                  selectedCategory === cat
+                                    ? 'text-red-100'
+                                    : 'text-slate-400 dark:text-slate-500'
+                                }`}
+                              >
+                                {catStat.read}/{catStat.total}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
 
@@ -1221,33 +1308,105 @@ export default function App() {
 
                   {/* Document Grid / List */}
                   <div className="space-y-3">
-                    <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400 px-1">
-                      <span>Showing {filteredDocuments.length} compliance documents</span>
-                      <button
-                        onClick={() => setShowOnlyUnread((p) => !p)}
-                        className={`text-[11px] hover:underline font-semibold ${
-                          showOnlyUnread ? 'text-red-600 dark:text-red-400' : 'text-slate-600 dark:text-slate-400'
-                        }`}
-                      >
-                        {showOnlyUnread ? 'Show All Docs' : 'Filter Unread'}
-                      </button>
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-400 px-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span>
+                          Showing <strong className="text-slate-900 dark:text-white">{filteredDocuments.length}</strong> of {documents.length} compliance documents
+                        </span>
+                        <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">·</span>
+                        <span className="font-mono text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold">
+                          {catalogMetrics.completionPercent}% Current ({catalogMetrics.readCount}/{catalogMetrics.total})
+                        </span>
+                        {outdatedDocIds.length > 0 && (
+                          <>
+                            <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">·</span>
+                            <button
+                              type="button"
+                              onClick={() => setShowOnlyUnread(true)}
+                              className="font-mono text-[11px] text-amber-700 dark:text-amber-400 font-bold hover:underline cursor-pointer"
+                            >
+                              {outdatedDocIds.length} Need Re-sign
+                            </button>
+                          </>
+                        )}
+                        {progressSyncError && (
+                          <span className="text-[11px] text-red-700 dark:text-red-400 font-medium">
+                            ({progressSyncError})
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <label className="inline-flex items-center gap-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg px-2 py-1 text-[11px] font-medium text-slate-700 dark:text-slate-300">
+                          <ArrowUpDown className="w-3 h-3 text-slate-400" />
+                          <select
+                            value={sortBy}
+                            onChange={(e) => setSortBy(e.target.value as SopSortOption)}
+                            aria-label="Sort compliance documents"
+                            className="bg-transparent focus:outline-none cursor-pointer text-[11px] font-semibold text-slate-800 dark:text-slate-200"
+                          >
+                            <option value="smart" className="dark:bg-slate-900">Sort: Smart / Relevance</option>
+                            <option value="code_asc" className="dark:bg-slate-900">Sort: Code (A–Z)</option>
+                            <option value="effective_desc" className="dark:bg-slate-900">Sort: Newest Effective</option>
+                            <option value="revision_desc" className="dark:bg-slate-900">Sort: Highest Revision</option>
+                            <option value="unread_first" className="dark:bg-slate-900">Sort: Unread First</option>
+                            <option value="title_asc" className="dark:bg-slate-900">Sort: Title (A–Z)</option>
+                          </select>
+                        </label>
+
+                        <button
+                          type="button"
+                          onClick={() => setShowOnlyUnread((p) => !p)}
+                          className={`px-2.5 py-1 rounded-lg border text-[11px] font-semibold cursor-pointer transition-colors ${
+                            showOnlyUnread
+                              ? 'bg-red-50 border-red-300 text-red-700 dark:bg-red-950/60 dark:border-red-800 dark:text-red-300'
+                              : 'bg-white border-slate-200 text-slate-600 hover:text-slate-900 dark:bg-slate-900 dark:border-slate-800 dark:text-slate-300'
+                          }`}
+                        >
+                          {showOnlyUnread ? 'Show All Docs' : 'Filter Unread'}
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            exportSopRegisterCsv(filteredDocuments, readDocIds, bookmarkedIds, {
+                              staffName,
+                              branch: staffBranch,
+                              acknowledgments: userAcknowledgments,
+                            })
+                          }
+                          disabled={filteredDocuments.length === 0}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 dark:bg-slate-900 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 text-[11px] font-semibold cursor-pointer disabled:opacity-50"
+                          title="Export the currently filtered SOP register as a QA audit CSV spreadsheet"
+                        >
+                          <Download className="w-3 h-3 text-red-700 dark:text-red-400" />
+                          <span>Export CSV</span>
+                        </button>
+                      </div>
                     </div>
 
-                    {filteredDocuments.length > 0 ? (
+                    {filteredResults.length > 0 ? (
                       <div className="space-y-4">
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                          {filteredDocuments.map((doc) => (
-                            <DocumentCard
-                              key={doc.id}
-                              doc={doc}
-                              onSelect={(d) => handleInitiateViewDoc(d)}
-                              isBookmarked={bookmarkedIds.includes(doc.id)}
-                              onToggleBookmark={handleToggleBookmark}
-                              isRead={readDocIds.includes(doc.id)}
-                              onQuickTTS={handleQuickTTS}
-                              onOpenPdf={handleInitiateViewPdf}
-                            />
-                          ))}
+                          {filteredResults.map(({ doc, matchSource, matchSnippet }) => {
+                            const ackInfo = getSopAckStatus(doc, userAcknowledgments);
+                            return (
+                              <DocumentCard
+                                key={doc.id}
+                                doc={doc}
+                                onSelect={(d) => handleInitiateViewDoc(d)}
+                                isBookmarked={bookmarkedIds.includes(doc.id)}
+                                onToggleBookmark={handleToggleBookmark}
+                                isRead={ackInfo.status === 'current'}
+                                ackStatus={ackInfo.status}
+                                ackRecord={ackInfo.record}
+                                onQuickTTS={handleQuickTTS}
+                                onOpenPdf={handleInitiateViewPdf}
+                                matchSource={matchSource}
+                                matchSnippet={matchSnippet}
+                              />
+                            );
+                          })}
                         </div>
 
                         {/* Related Documents in Same Category when searching */}
@@ -1514,6 +1673,7 @@ export default function App() {
         </div>
 
         {/* Bottom Navigation (Hidden on Desktop when Sidebar is active; visible on Mobile & Phone Preview) */}
+        <div className="print:hidden">
         <AndroidBottomNav
           activeTab={activeTab}
           onTabChange={(tab) => {
@@ -1527,6 +1687,7 @@ export default function App() {
           featureFlags={itConfig.featureFlags}
           hideOnDesktop={!isPhoneFrame}
         />
+        </div>
 
         {/* AI Compliance Assistant Modal */}
         <ComplianceAssistantModal

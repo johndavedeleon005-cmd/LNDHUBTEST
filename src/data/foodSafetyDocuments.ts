@@ -10,7 +10,7 @@ const POLICIES: FoodSafetyDoc[] = [
     category: 'Corporate & Quality',
     revision: 3,
     effectiveDate: 'June 28, 2026',
-    pdfUrl: '/assets/aistudio/IKQAP_001__Food_Safety_Policy.docx_c47cb5a0.pdf',
+    pdfUrl: '/api/documents/pdf/IKQAP_001__Food_Safety_Policy.docx_c47cb5a0.pdf',
     summary:
       'The foundational food safety policy establishing Imperial Kitchen Group Inc. and Jiangnan Hotpot commitment to full compliance with the Food Safety Act of 2013 (RA 10611), zero-tolerance danger zone rules, safe sourcing, CLAYGO, and quarterly internal audits.',
     keyTakeaways: [
@@ -163,7 +163,7 @@ const POLICIES: FoodSafetyDoc[] = [
     category: 'Corporate & Quality',
     revision: 1,
     effectiveDate: 'June 28, 2026',
-    pdfUrl: '/assets/aistudio/IKQAP_002__Customer_Complaint_Policy.docx_d7bbed6b.pdf',
+    pdfUrl: '/api/documents/pdf/IKQAP_002__Customer_Complaint_Policy.docx_d7bbed6b.pdf',
     summary:
       'Standardized protocol for handling customer complaints, specifically categorizing high-risk incidents (food poisoning, allergies, foreign objects) requiring a 24-hour audit, product quarantine, and DPA 2012 compliance.',
     keyTakeaways: [
@@ -260,7 +260,7 @@ const POLICIES: FoodSafetyDoc[] = [
     category: 'Temperature & Cold Chain',
     revision: 1,
     effectiveDate: 'June 28, 2026',
-    pdfUrl: '/assets/aistudio/IKQAP_003__Cold_Chain_Management.docx_a37979fb.pdf',
+    pdfUrl: '/api/documents/pdf/IKQAP_003__Cold_Chain_Management.docx_a37979fb.pdf',
     summary:
       'Total Cold Chain policy enforcing thermal integrity across receiving, storage, prep, and holding. Highlights the 15-Minute intake rule, strict rejection criteria (chilled >5°C, frozen >-18°C), and power interruption corrective actions.',
     keyTakeaways: [
@@ -394,7 +394,7 @@ const POLICIES: FoodSafetyDoc[] = [
     category: 'Allergens & Health',
     revision: 1,
     effectiveDate: 'June 28, 2026',
-    pdfUrl: '/assets/aistudio/IKQAP_004__Allergen_Management_.docx_99cc5a95.pdf',
+    pdfUrl: '/api/documents/pdf/IKQAP_004__Allergen_Management_.docx_99cc5a95.pdf',
     summary:
       'Rigorous allergen defense system covering the 9 major allergens (Milk, Eggs, Fish, Crustaceans, Tree Nuts, Peanuts, Wheat, Soybeans, Sesame), dedicated purple allergy tools, POS allergy flagging, and anaphylaxis emergency steps.',
     keyTakeaways: [
@@ -509,7 +509,7 @@ const POLICIES: FoodSafetyDoc[] = [
     category: 'Allergens & Health',
     revision: 2,
     effectiveDate: 'June 28, 2026',
-    pdfUrl: '/assets/aistudio/IKQAP_005__Employee_Health_and_Exclusion_Policy.docx_5d540fdd.pdf',
+    pdfUrl: '/api/documents/pdf/IKQAP_005__Employee_Health_and_Exclusion_Policy.docx_5d540fdd.pdf',
     summary:
       'Mandatory health screening, symptom reporting, and exclusion protocols under Code on Sanitation of the Philippines (PD 856). Features the Big 5 pathogen exclusion rules, pre-shift health checks, and No-Penalty Reporting.',
     keyTakeaways: [
@@ -598,7 +598,7 @@ const POLICIES: FoodSafetyDoc[] = [
     category: 'Sanitation & Pest',
     revision: 2,
     effectiveDate: 'June 28, 2026',
-    pdfUrl: '/assets/aistudio/IKQAP_006__Pest_Control_Policy.docx_ee181c47.pdf',
+    pdfUrl: '/api/documents/pdf/IKQAP_006__Pest_Control_Policy.docx_ee181c47.pdf',
     summary:
       'Zero-tolerance policy regarding pests (rodents, insects, birds, vermin). Outlines the 3 pillars: Exclusion (air curtains, door sweeps), Restriction (15cm floor clearance, covered bins), and Destruction (FDA-accredited PCO monthly).',
     keyTakeaways: [
@@ -671,7 +671,7 @@ const POLICIES: FoodSafetyDoc[] = [
     category: 'Sanitation & Pest',
     revision: 2,
     effectiveDate: 'June 28, 2026',
-    pdfUrl: '/assets/aistudio/IKQAP_007__Chemical_Storage_and_Handling_Policy_.docx__1__ff8c9307.pdf',
+    pdfUrl: '/api/documents/pdf/IKQAP_007__Chemical_Storage_and_Handling_Policy_.docx__1__ff8c9307.pdf',
     summary:
       'Controls preventing chemical cross-contamination. Mandates dedicated locked chemical cabinets, secondary containment trays, 24/7 accessible SDS master folders, secondary spray bottle labeling, and strict prohibition of empty food containers for chemical storage.',
     keyTakeaways: [
@@ -751,7 +751,7 @@ const POLICIES: FoodSafetyDoc[] = [
     category: 'Receiving & Storage',
     revision: 1,
     effectiveDate: 'June 28, 2026',
-    pdfUrl: '/assets/aistudio/IKQAP_008__Approved_Supplier_Policy.docx_aa751d5c.pdf',
+    pdfUrl: '/api/documents/pdf/IKQAP_008__Approved_Supplier_Policy.docx_aa751d5c.pdf',
     summary:
       'Rigorous vendor vetting framework enforcing FDA License to Operate (LTO), Certificate of Product Registration (CPR), on-site facility audits for high-risk meats/dairy, first-three trial deliveries COA verification, and Approved Supplier List (ASL) exclusivity.',
     keyTakeaways: [
@@ -823,7 +823,7 @@ const POLICIES: FoodSafetyDoc[] = [
     category: 'Receiving & Storage',
     revision: 1,
     effectiveDate: 'June 28, 2026',
-    pdfUrl: '/assets/aistudio/IKQAP_009__Receiving_Inspection_Policy.docx_1dc07f97.pdf',
+    pdfUrl: '/api/documents/pdf/IKQAP_009__Receiving_Inspection_Policy.docx_1dc07f97.pdf',
     summary:
       'Frontline defense receiving protocol at loading bays for warehouse and Jiangnan Hotpot store intakes. Mandates pre-unloading documentary checks, vehicle cleanliness inspection, temperature thresholds (<5°C chilled, <-18°C frozen), QA retention sampling, and RED HOLD quarantine sticker protocols.',
     keyTakeaways: [
@@ -892,7 +892,7 @@ const POLICIES: FoodSafetyDoc[] = [
     category: 'Temperature & Cold Chain',
     revision: 1,
     effectiveDate: 'June 28, 2026',
-    pdfUrl: '/assets/aistudio/IKQAP_010__Thawing__Policy.docx_95ec48ff.pdf',
+    pdfUrl: '/api/documents/pdf/IKQAP_010__Thawing__Policy.docx_95ec48ff.pdf',
     summary:
       'Rigorous controls defining the ONLY 4 approved thawing methods (Refrigerated ≤5°C, Cold Running Water ≤21°C max 4h, Microwave for immediate cooking, Thawing as part of cooking). Explicitly prohibits room-temperature thawing and outlines rework protocols.',
     keyTakeaways: [
@@ -979,7 +979,7 @@ const POLICIES: FoodSafetyDoc[] = [
     category: 'Receiving & Storage',
     revision: 2,
     effectiveDate: 'June 29, 2026',
-    pdfUrl: '/assets/aistudio/IKQAP_011__Storage_Hierarchy_Policy.docx_b051efa8.pdf',
+    pdfUrl: '/api/documents/pdf/IKQAP_011__Storage_Hierarchy_Policy.docx_b051efa8.pdf',
     summary:
       '5S storage framework and vertical refrigeration hierarchy across chillers, hotpot service counters, dry goods racking, and chemicals. Enforces top-to-bottom storage order (RTE on top, fresh produce middle, raw proteins bottom) and 6-inch floor clearance.',
     keyTakeaways: [
@@ -1079,7 +1079,7 @@ const POLICIES: FoodSafetyDoc[] = [
     category: 'Uniform & Visitor',
     revision: 2,
     effectiveDate: 'July 13, 2026',
-    pdfUrl: '/assets/aistudio/IKQAP_012__Personal_Hygiene_and_Uniform_Policy.docx_4a26520d.pdf',
+    pdfUrl: '/api/documents/pdf/IKQAP_012__Personal_Hygiene_and_Uniform_Policy.docx_4a26520d.pdf',
     summary:
       'Comprehensive grooming, attire, uniform specifications by department (Head Office, Managers, FOH Servers/Cashiers/Dispatchers, BOH Kitchen/Dishwasher, Maintenance), footwear standards, and progressive corrective action ladder.',
     keyTakeaways: [
@@ -1181,7 +1181,7 @@ const POLICIES: FoodSafetyDoc[] = [
     category: 'Uniform & Visitor',
     revision: 1,
     effectiveDate: 'July 13, 2026',
-    pdfUrl: '/assets/aistudio/IKQAP_013__Visitor_and_Contractor_Policy.docx_e771ab1b.pdf',
+    pdfUrl: '/api/documents/pdf/IKQAP_013__Visitor_and_Contractor_Policy.docx_e771ab1b.pdf',
     summary:
       'Strict visitor regulation framework protecting facility security and food safety. Outlines mandatory health screening, button count inspections, empty-pocket policies, prohibition of personal electronic gadgets, and visitor logbook signing.',
     keyTakeaways: [
@@ -1254,7 +1254,7 @@ const POLICIES: FoodSafetyDoc[] = [
     category: 'Operations & Maintenance',
     revision: 2,
     effectiveDate: 'July 6, 2026',
-    pdfUrl: '/assets/aistudio/IKQAP_014__Preventive_Maintenance_Policy.docx_77f9dbf5.pdf',
+    pdfUrl: '/api/documents/pdf/IKQAP_014__Preventive_Maintenance_Policy.docx_77f9dbf5.pdf',
     summary:
       'Governs maintenance of production lines, high-capacity chillers, and mechanical systems. Highlights the Master Maintenance Schedule (MMS), NSF H1 food-grade lubricants, NIST calibration traceability, Orange Tag product hold, and the 4-step Clean Break protocol.',
     keyTakeaways: [
@@ -1333,7 +1333,7 @@ const POLICIES: FoodSafetyDoc[] = [
     category: 'Sanitation & Pest',
     revision: 1,
     effectiveDate: 'July 13, 2026',
-    pdfUrl: '/assets/aistudio/IKQAP_015__Towel_Management_Policy.docx_d813b799.pdf',
+    pdfUrl: '/api/documents/pdf/IKQAP_015__Towel_Management_Policy.docx_d813b799.pdf',
     summary:
       'Absolute segregation framework for service and cleaning towels across Imperial Kitchen Group Inc. Enforces the 5-color matrix (White = Clean Wares, Yellow = Handwash Sinks, Blue = FOH Dining, Green = Kitchen/Prep, Red = Restrooms ONLY), in-use submersion, and thermal laundering.',
     keyTakeaways: [
@@ -1448,7 +1448,7 @@ const POLICIES: FoodSafetyDoc[] = [
     category: 'Corporate & Quality',
     revision: 1,
     effectiveDate: 'June 28, 2026',
-    pdfUrl: '/assets/aistudio/IKQAP_016__Record_Retention_Policy.docx_bc78ff83.pdf',
+    pdfUrl: '/api/documents/pdf/IKQAP_016__Record_Retention_Policy.docx_bc78ff83.pdf',
     summary:
       'Standardized retention timelines and disposal protocols under RA 10611 for food safety management system (FSMS) documents, including daily temperature logs (1 yr), supplier COAs (2 yrs/shelf life+6mo), sanitation reports (2 yrs), and incident/audit logs (3 yrs).',
     keyTakeaways: [
@@ -1530,7 +1530,7 @@ const POLICIES: FoodSafetyDoc[] = [
     category: 'Operations & Maintenance',
     revision: 2,
     effectiveDate: 'July 13, 2026',
-    pdfUrl: '/assets/aistudio/IKQAP_017__Glass_and_Brittle_Plastic_Policy.docx_32eed9fe.pdf',
+    pdfUrl: '/api/documents/pdf/IKQAP_017__Glass_and_Brittle_Plastic_Policy.docx_32eed9fe.pdf',
     summary:
       'Eliminates foreign body physical contamination from glass, ceramic, and brittle plastics. Enforces zero personal glass in food zones, master glass register with shatterproof covers, and the 4-step Breakage Protocol with 3-meter quarantine radius.',
     keyTakeaways: [
@@ -1605,7 +1605,7 @@ const POLICIES: FoodSafetyDoc[] = [
     category: 'Corporate & Quality',
     revision: 4,
     effectiveDate: 'July 13, 2026',
-    pdfUrl: '/assets/aistudio/IKQAP_018__Good_Manufacturing_Practices.docx_b46b6303.pdf',
+    pdfUrl: '/api/documents/pdf/IKQAP_018__Good_Manufacturing_Practices.docx_b46b6303.pdf',
     summary:
       'The foundational Good Manufacturing Practices (GMP) framework for the FSMS. Enforces the 40–60 second 6-step handwashing protocol, restroom Double Wash method, comfort room self-closing isolation, twice-per-shift surface sanitizing, and bifurcated competency verification.',
     keyTakeaways: [
@@ -1692,7 +1692,7 @@ const POLICIES: FoodSafetyDoc[] = [
     category: 'Corporate & Quality',
     revision: 1,
     effectiveDate: 'June 28, 2026',
-    pdfUrl: '/assets/aistudio/IKQAP_019__Food_fraud.docx_62d15544.pdf',
+    pdfUrl: '/api/documents/pdf/IKQAP_019__Food_fraud.docx_62d15544.pdf',
     summary:
       'Prevents Economically Motivated Adulteration (EMA) and mandates strict Truth in Menu compliance under RA 10611 and ISO/TS 22002-2:2013. Regulates species substitution (Wagyu, Angus, premium seafood) and unauthorized ingredient swaps.',
     keyTakeaways: [
@@ -1760,7 +1760,7 @@ const POLICIES: FoodSafetyDoc[] = [
     category: 'Operations & Maintenance',
     revision: 2,
     effectiveDate: 'June 28, 2026',
-    pdfUrl: '/assets/aistudio/IKQAP_020__Equipment_Calibration_Policy.docx_53e9f65d.pdf',
+    pdfUrl: '/api/documents/pdf/IKQAP_020__Equipment_Calibration_Policy.docx_53e9f65d.pdf',
     summary:
       'Rigorous verification and calibration protocols for measuring tools (weighing scales, probe thermometers, infrared sensors, chiller gauges). Defines daily ice-point (0°C) and boiling-point (100°C) verification methods, ±2°C / ±2g tolerances, and correction factor calculations.',
     keyTakeaways: [
@@ -1850,7 +1850,7 @@ const POLICIES: FoodSafetyDoc[] = [
     category: 'Receiving & Storage',
     revision: 0,
     effectiveDate: 'November 27, 2026',
-    pdfUrl: '/assets/aistudio/IKQAP_021__Good_Warehousing_Practices.docx_125e7fb4.pdf',
+    pdfUrl: '/api/documents/pdf/IKQAP_021__Good_Warehousing_Practices.docx_125e7fb4.pdf',
     summary:
       'Rigorous compliance standards for central and regional warehousing facilities. Covers perimeter security, pest exclusion, relative humidity and HVAC monitoring, shatterproof lighting, floor markings, stable interlocking pallet stacking, and daily MHE safety checklists.',
     keyTakeaways: [
@@ -1938,7 +1938,7 @@ const REGULATORY_GUIDES: FoodSafetyDoc[] = [
     category: 'Corporate & Quality',
     revision: 1,
     effectiveDate: 'August 23, 2013 (IRR: Feb 20, 2015)',
-    pdfUrl: '/assets/aistudio/IKQAP_001__Food_Safety_Policy.docx_c47cb5a0.pdf',
+    pdfUrl: '/api/documents/pdf/IKQAP_001__Food_Safety_Policy.docx_c47cb5a0.pdf',
     summary:
       'Official Philippine statutory reference for Republic Act No. 10611 ("An Act to Strengthen the Food Safety Regulatory System in the Country to Protect Consumer Health and Facilitate Market Access of Local Foods and Food Products"). Establishes the legal obligations of Food Business Operators (FBOs), farm-to-fork HACCP & GMP standards, regulatory roles of DA, DOH-FDA, and DILG/LGUs, mandatory Food Safety Compliance Officer (FSCO) oversight, traceability, and statutory criminal/administrative penalties.',
     keyTakeaways: [
@@ -2209,7 +2209,7 @@ export const STATION_CHECKLISTS: FoodSafetyDoc[] = [
     category: 'Station Checklists',
     revision: 2,
     effectiveDate: 'Upon Approval (Version 2)',
-    pdfUrl: './assets/aistudio/RECEPTIONIST_checklist_579135b8.pdf',
+    pdfUrl: '/api/documents/pdf/RECEPTIONIST_checklist_579135b8.pdf',
     summary:
       'Official Front of House (FOH) Station Checklist for Receptionists at Jiang Nan Hotpot. Covers the complete 8-stage guest journey: Initial Greeting ("Ni Hao! Welcome to Jiang Nan!"), Guest Details & Waitlist Verification, Service & Menu Introduction (₱899 Weekday / ₱999 Weekend + 5% service charge, Hotpot-only rates ₱699/₱799, +₱200 Premium Meat upgrade, Allergen Bill Out endorsement), Promotions (Birthday 4-vs-5 paying guests & Senior/PWD 12% VAT deduction), Dining & Soup Rules (pork-based broths except Mushroom, max 2 soup flavors, up to 3 initial meat plates), Policies (2-hour limit, ₱1,000 leftover fee, Outside Food Waiver), Server Turnover script, and Guest Departure OR/Invoice receipt check.',
     keyTakeaways: [

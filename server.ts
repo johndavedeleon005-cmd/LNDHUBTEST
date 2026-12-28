@@ -1,4 +1,5 @@
 import express from 'express';
+import crypto from 'crypto';
 import path from 'path';
 import os from 'os';
 import fs from 'fs';
@@ -15,225 +16,338 @@ const __dirname = path.dirname(__filename);
 const docsJsonPath = path.join(__dirname, 'src', 'data', 'foodSafetyDocuments.json');
 const INITIAL_FOOD_SAFETY_DOCUMENTS: any[] = JSON.parse(fs.readFileSync(docsJsonPath, 'utf8'));
 
-// Persistent store path for accounts & Master-uploaded documents (with /tmp fallback for read-only Cloud Run containers)
-const storeJsonPath = path.join(__dirname, 'src', 'data', 'portalStore.json');
-const tmpStoreJsonPath = path.join(os.tmpdir(), 'ikqa_portalStore.json');
+// Private server-only directory for confidential SOP/Policy/Checklist PDFs (NEVER inside public/)
+const PRIVATE_PDF_DIR = path.resolve(__dirname, 'private_docs', 'pdfs');
 
-export const MASTER_CREDENTIALS = {
+// Firebase Web API key from firebase-applet-config.json (used to verify Firebase Auth ID tokens server-side)
+let FIREBASE_WEB_API_KEY = '';
+try {
+  const fbConfigPath = path.join(__dirname, 'firebase-applet-config.json');
+  if (fs.existsSync(fbConfigPath)) {
+    const fbCfg = JSON.parse(fs.readFileSync(fbConfigPath, 'utf8'));
+    FIREBASE_WEB_API_KEY = String(fbCfg.apiKey || '').trim();
+  }
+} catch (err) {
+  console.warn('Could not read firebase-applet-config.json:', err);
+}
+
+// Persistent server-only store path (outside src/ and public/, with /tmp fallback for read-only containers)
+const privateDataDir = path.join(__dirname, 'private_data');
+const storeJsonPath = path.join(privateDataDir, 'portalStore.json');
+const tmpStoreJsonPath = path.join(os.tmpdir(), 'ikqa_portalStore_secure_v2.json');
+
+export const MASTER_ACCOUNT_INFO = {
+  uid: 'master-admin-001',
   email: 'master@jiangnanhotpot.com',
   username: 'IKQA-MASTER',
   ownerEmail: 'johndavedeleon005@gmail.com',
-  password: 'JiangnanMaster2026!',
   displayName: 'John Dave De Leon (Master Admin)',
   position: 'L&D Specialist & FSCO (Master Account)',
   branch: 'Imperial Kitchen Group HQ - L&D Department',
 };
 
-export const IT_CREDENTIALS = {
+export const IT_ACCOUNT_INFO = {
+  uid: 'it-admin-001',
   email: 'it@jiangnanhotpot.com',
   username: 'IKQA-IT',
-  password: 'JiangnanIT2026!',
   displayName: 'Imperial Kitchen Group IT Hub Admin',
   position: 'IT Systems & Portal Administrator (IT Hub Account)',
   branch: 'Imperial Kitchen Group HQ - IT & Systems Department',
 };
 
-const DEFAULT_PORTAL_STORE: { accounts: any[]; customDocuments: any[] } = {
-  accounts: [
-    {
-      uid: 'master-admin-001',
-      email: MASTER_CREDENTIALS.email,
-      password: MASTER_CREDENTIALS.password,
-      displayName: MASTER_CREDENTIALS.displayName,
-      position: MASTER_CREDENTIALS.position,
-      branch: MASTER_CREDENTIALS.branch,
-      role: 'master',
-      status: 'approved',
-      ndaAccepted: true,
-      ndaSignature: 'I AGREE',
-      ndaAcceptedAt: '2026-01-01T00:00:00.000Z',
-      createdAt: '2026-01-01T00:00:00.000Z',
-      updatedAt: '2026-01-01T00:00:00.000Z',
-      authProvider: 'master_credentials',
-    },
-    {
-      uid: 'it-admin-001',
-      email: IT_CREDENTIALS.email,
-      password: IT_CREDENTIALS.password,
-      displayName: IT_CREDENTIALS.displayName,
-      position: IT_CREDENTIALS.position,
-      branch: IT_CREDENTIALS.branch,
-      role: 'it',
-      status: 'approved',
-      ndaAccepted: true,
-      ndaSignature: 'I AGREE',
-      ndaAcceptedAt: '2026-01-01T00:00:00.000Z',
-      createdAt: '2026-01-01T00:00:00.000Z',
-      updatedAt: '2026-01-01T00:00:00.000Z',
-      authProvider: 'it_credentials',
-    },
-    {
-      uid: 'staff-pending-001',
-      email: 'kevin.lim@jiangnanhotpot.com',
-      password: 'Staff2026!',
-      displayName: 'Kevin Lim',
-      position: 'FOH Receptionist',
-      branch: 'Jiangnan Hotpot - BGC High Street',
-      role: 'staff',
-      status: 'pending',
-      ndaAccepted: true,
-      ndaSignature: 'I AGREE',
-      ndaAcceptedAt: '2026-10-25T08:30:00.000Z',
-      createdAt: '2026-10-25T08:30:00.000Z',
-      updatedAt: '2026-10-25T08:30:00.000Z',
-      authProvider: 'staff_credentials',
-    },
-    {
-      uid: 'staff-approved-001',
-      email: 'maria.santos@jiangnanhotpot.com',
-      password: 'Staff2026!',
-      displayName: 'Maria Santos',
-      position: 'Kitchen Shift Lead',
-      branch: 'Jiangnan Hotpot - SM Mall of Asia',
-      role: 'staff',
-      status: 'approved',
-      ndaAccepted: true,
-      ndaSignature: 'I AGREE',
-      ndaAcceptedAt: '2026-10-20T09:00:00.000Z',
-      createdAt: '2026-10-20T09:00:00.000Z',
-      updatedAt: '2026-10-20T09:15:00.000Z',
-      authProvider: 'staff_credentials',
-      examReadinessStatus: 'ready_for_head_office_exam',
-      reviewQuizScore: 46,
-      reviewQuizTotal: 50,
-      reviewQuizPercentage: 92,
-      reviewQuizCompletedAt: '2026-10-22T10:15:00.000Z',
-    },
-  ],
-  customDocuments: [],
-};
+// ============================================================================
+// CRYPTOGRAPHIC PASSWORD HASHING & HMAC-SHA256 SESSION TOKENS
+// ============================================================================
 
-const SERVER_MASTER_EMAILS = new Set([
-  MASTER_CREDENTIALS.email.toLowerCase(),
-  MASTER_CREDENTIALS.username.toLowerCase(),
-  MASTER_CREDENTIALS.ownerEmail.toLowerCase(),
-  'johndave.deleon@jiangnanhotpot.com',
-  'joy.bernardo@jiangnanhotpot.com',
-  'lanyann.nemenzo@jiangnanhotpot.com',
-  'dicedivine.torralba@jiangnanhotpot.com',
-  'lnd@jiangnanhotpot.com',
-  'lnd@imperialkitchen.com',
-]);
+const SESSION_SECRET =
+  (process.env.SESSION_SECRET && process.env.SESSION_SECRET.trim().length >= 16
+    ? process.env.SESSION_SECRET.trim()
+    : crypto.randomBytes(32).toString('hex'));
 
-const SERVER_MASTER_NAMES = new Set([
-  'john dave de leon',
-  'joy bernardo',
-  'lany ann nemenzo',
-  'dice divine torralba',
-  'imperial kitchen group l&d master account',
-]);
+const SESSION_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
+const revokedTokenIds = new Set<string>();
 
-const SERVER_IT_EMAILS = new Set([
-  IT_CREDENTIALS.email.toLowerCase(),
-  IT_CREDENTIALS.username.toLowerCase(),
-  'it@imperialkitchen.com',
-  'it.support@jiangnanhotpot.com',
-  'itsupport@jiangnanhotpot.com',
-  'sysadmin@jiangnanhotpot.com',
-  'it-admin@jiangnanhotpot.com',
-]);
-
-function isItAccountRecord(acc: any): boolean {
-  if (!acc) return false;
-  if (acc.role === 'it' || acc.authProvider === 'it_credentials') return true;
-  const email = String(acc.email || '').trim().toLowerCase();
-  const uid = String(acc.uid || '').trim().toLowerCase();
-  const pos = String(acc.position || '').trim().toLowerCase();
-  const branch = String(acc.branch || '').trim().toLowerCase();
-
-  if (SERVER_IT_EMAILS.has(email) || SERVER_IT_EMAILS.has(uid)) return true;
-  if (uid === 'it-admin-001' || uid.startsWith('it-admin')) return true;
-  if (
-    pos.includes('it hub') ||
-    pos.includes('it systems') ||
-    pos.includes('it support') ||
-    pos.includes('system administrator') ||
-    pos.includes('portal administrator')
-  ) {
-    return true;
-  }
-  if (branch.includes('it & systems department') || branch.includes('it department')) {
-    return true;
-  }
-  return false;
+function hashPassword(plain: string): string {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(plain, salt, 64).toString('hex');
+  return `scrypt$${salt}$${derived}`;
 }
 
-function isMasterAccountRecord(acc: any): boolean {
-  if (!acc) return false;
-  if (isItAccountRecord(acc) && acc.role === 'it') return false;
-  if (acc.role === 'master') return true;
-  const email = String(acc.email || '').trim().toLowerCase();
-  const uid = String(acc.uid || '').trim().toLowerCase();
-  const name = String(acc.displayName || '').trim().toLowerCase();
-  const pos = String(acc.position || '').trim().toLowerCase();
-  const branch = String(acc.branch || '').trim().toLowerCase();
+function verifyPassword(plain: string, storedHash?: string | null): boolean {
+  if (!plain || typeof plain !== 'string') return false;
+  if (!storedHash || typeof storedHash !== 'string') return false;
+  const parts = storedHash.split('$');
+  if (parts.length !== 3 || parts[0] !== 'scrypt') return false;
+  const [, salt, expectedHex] = parts;
+  if (!salt || !expectedHex) return false;
+  try {
+    const derivedBuf = crypto.scryptSync(plain, salt, 64);
+    const expectedBuf = Buffer.from(expectedHex, 'hex');
+    if (derivedBuf.length !== expectedBuf.length) return false;
+    return crypto.timingSafeEqual(derivedBuf, expectedBuf);
+  } catch {
+    return false;
+  }
+}
 
-  if (SERVER_MASTER_EMAILS.has(email) || SERVER_MASTER_EMAILS.has(uid)) return true;
-  if (uid === 'master-admin-001' || uid.startsWith('master-')) return true;
-  if (SERVER_MASTER_NAMES.has(name)) return true;
-  if (
-    pos.includes('master') ||
-    pos.includes('l&d') ||
-    pos.includes('learning and development') ||
-    pos.includes('learning & development') ||
-    pos.includes('fsco')
-  ) {
-    return true;
+function base64UrlEncode(input: string | Buffer): string {
+  return Buffer.from(input)
+    .toString('base64')
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/g, '');
+}
+
+function base64UrlDecode(input: string): string {
+  const padLen = (4 - (input.length % 4)) % 4;
+  const base64 = input.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat(padLen);
+  return Buffer.from(base64, 'base64').toString('utf8');
+}
+
+interface SessionPayload {
+  uid: string;
+  email: string;
+  role: 'master' | 'it' | 'staff';
+  jti: string;
+  iat: number;
+  exp: number;
+}
+
+function signSessionToken(acc: any): string {
+  const header = base64UrlEncode(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
+  const payloadObj: SessionPayload = {
+    uid: String(acc.uid),
+    email: String(acc.email).toLowerCase(),
+    role: acc.role === 'master' ? 'master' : acc.role === 'it' ? 'it' : 'staff',
+    jti: crypto.randomBytes(16).toString('hex'),
+    iat: Date.now(),
+    exp: Date.now() + SESSION_TTL_MS,
+  };
+  const payload = base64UrlEncode(JSON.stringify(payloadObj));
+  const data = `${header}.${payload}`;
+  const sig = base64UrlEncode(
+    crypto.createHmac('sha256', SESSION_SECRET).update(data).digest()
+  );
+  return `${data}.${sig}`;
+}
+
+function verifySessionToken(token: string): SessionPayload | null {
+  if (!token || typeof token !== 'string') return null;
+  const parts = token.split('.');
+  if (parts.length !== 3) return null;
+  const [header, payload, sig] = parts;
+  if (!header || !payload || !sig) return null;
+
+  const expectedSig = base64UrlEncode(
+    crypto.createHmac('sha256', SESSION_SECRET).update(`${header}.${payload}`).digest()
+  );
+  const sigBuf = Buffer.from(sig);
+  const expBuf = Buffer.from(expectedSig);
+  if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+    return null;
   }
-  if (branch.includes('l&d department')) {
-    return true;
+
+  try {
+    const decoded = JSON.parse(base64UrlDecode(payload)) as SessionPayload;
+    if (!decoded || !decoded.uid || !decoded.jti || typeof decoded.exp !== 'number') {
+      return null;
+    }
+    if (decoded.exp <= Date.now()) {
+      return null;
+    }
+    if (revokedTokenIds.has(decoded.jti)) {
+      return null;
+    }
+    return decoded;
+  } catch {
+    return null;
   }
-  return false;
+}
+
+// ============================================================================
+// PORTAL STORE (NO HARDCODED PASSWORDS — SCRYPT HASHES ONLY)
+// ============================================================================
+
+function buildDefaultPortalStore(): {
+  accounts: any[];
+  customDocuments: any[];
+  itConfig: any;
+  userProgress: Record<string, any>;
+} {
+  const envMasterPw = (process.env.MASTER_ADMIN_PASSWORD || '').trim();
+  const envItPw = (process.env.IT_ADMIN_PASSWORD || '').trim();
+
+  return {
+    accounts: [
+      {
+        uid: MASTER_ACCOUNT_INFO.uid,
+        email: MASTER_ACCOUNT_INFO.email,
+        passwordHash: envMasterPw ? hashPassword(envMasterPw) : '',
+        displayName: MASTER_ACCOUNT_INFO.displayName,
+        position: MASTER_ACCOUNT_INFO.position,
+        branch: MASTER_ACCOUNT_INFO.branch,
+        role: 'master',
+        status: 'approved',
+        ndaAccepted: true,
+        ndaSignature: 'I AGREE',
+        ndaAcceptedAt: '2026-01-01T00:00:00.000Z',
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+        authProvider: 'master_credentials',
+      },
+      {
+        uid: IT_ACCOUNT_INFO.uid,
+        email: IT_ACCOUNT_INFO.email,
+        passwordHash: envItPw ? hashPassword(envItPw) : '',
+        displayName: IT_ACCOUNT_INFO.displayName,
+        position: IT_ACCOUNT_INFO.position,
+        branch: IT_ACCOUNT_INFO.branch,
+        role: 'it',
+        status: 'approved',
+        ndaAccepted: true,
+        ndaSignature: 'I AGREE',
+        ndaAcceptedAt: '2026-01-01T00:00:00.000Z',
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+        authProvider: 'it_credentials',
+      },
+      {
+        uid: 'staff-pending-001',
+        email: 'kevin.lim@jiangnanhotpot.com',
+        passwordHash: '',
+        displayName: 'Kevin Lim',
+        position: 'FOH Receptionist',
+        branch: 'Jiangnan Hotpot - BGC High Street',
+        role: 'staff',
+        status: 'pending',
+        ndaAccepted: true,
+        ndaSignature: 'I AGREE',
+        ndaAcceptedAt: '2026-10-25T08:30:00.000Z',
+        createdAt: '2026-10-25T08:30:00.000Z',
+        updatedAt: '2026-10-25T08:30:00.000Z',
+        authProvider: 'staff_credentials',
+      },
+      {
+        uid: 'staff-approved-001',
+        email: 'maria.santos@jiangnanhotpot.com',
+        passwordHash: '',
+        displayName: 'Maria Santos',
+        position: 'Kitchen Shift Lead',
+        branch: 'Jiangnan Hotpot - SM Mall of Asia',
+        role: 'staff',
+        status: 'approved',
+        ndaAccepted: true,
+        ndaSignature: 'I AGREE',
+        ndaAcceptedAt: '2026-10-20T09:00:00.000Z',
+        createdAt: '2026-10-20T09:00:00.000Z',
+        updatedAt: '2026-10-20T09:15:00.000Z',
+        authProvider: 'staff_credentials',
+        examReadinessStatus: 'ready_for_head_office_exam',
+        reviewQuizScore: 46,
+        reviewQuizTotal: 50,
+        reviewQuizPercentage: 92,
+        reviewQuizCompletedAt: '2026-10-22T10:15:00.000Z',
+      },
+    ],
+    customDocuments: [],
+    itConfig: null,
+    userProgress: {},
+  };
+}
+
+function normalizeStoredAccount(raw: any) {
+  const { password, credentialPass, ...rest } = raw || {};
+  let passwordHash = typeof rest.passwordHash === 'string' ? rest.passwordHash : '';
+  // Migrate any legacy plaintext password to scrypt hash automatically and drop plaintext
+  if (!passwordHash && typeof password === 'string' && password.trim()) {
+    passwordHash = hashPassword(password.trim());
+  } else if (!passwordHash && typeof credentialPass === 'string' && credentialPass.trim()) {
+    passwordHash = hashPassword(credentialPass.trim());
+  }
+
+  const role: 'master' | 'it' | 'staff' =
+    rest.role === 'master' ? 'master' : rest.role === 'it' ? 'it' : 'staff';
+  const status: 'pending' | 'approved' | 'rejected' =
+    role === 'master' || role === 'it'
+      ? 'approved'
+      : rest.status === 'approved' || rest.status === 'rejected'
+      ? rest.status
+      : 'pending';
+
+  return {
+    ...rest,
+    email: String(rest.email || '').trim().toLowerCase(),
+    passwordHash,
+    role,
+    status,
+    ndaAccepted: rest.ndaAccepted ?? true,
+    ndaSignature: rest.ndaSignature || 'I AGREE',
+    ndaAcceptedAt: rest.ndaAcceptedAt || rest.createdAt || new Date().toISOString(),
+  };
 }
 
 function loadPortalStore(): {
   accounts: any[];
   customDocuments: any[];
-  itConfig?: any;
+  itConfig: any;
+  userProgress: Record<string, any>;
 } {
-  for (const candidatePath of [tmpStoreJsonPath, storeJsonPath]) {
+  let loaded: {
+    accounts: any[];
+    customDocuments: any[];
+    itConfig: any;
+    userProgress: Record<string, any>;
+  } | null = null;
+  for (const candidatePath of [storeJsonPath, tmpStoreJsonPath]) {
     try {
       if (fs.existsSync(candidatePath)) {
         const raw = JSON.parse(fs.readFileSync(candidatePath, 'utf8'));
         const accounts =
           Array.isArray(raw.accounts) && raw.accounts.length > 0
-            ? raw.accounts.map((acc: any) => {
-                const isIt = isItAccountRecord(acc);
-                const isMaster = !isIt && isMasterAccountRecord(acc);
-                return {
-                  ...acc,
-                  role: isIt ? 'it' : isMaster ? 'master' : acc.role || 'staff',
-                  status: isIt || isMaster ? 'approved' : acc.status || 'pending',
-                  ndaAccepted: acc.ndaAccepted ?? true,
-                  ndaSignature: acc.ndaSignature || 'I AGREE',
-                  ndaAcceptedAt: acc.ndaAcceptedAt || acc.createdAt || new Date().toISOString(),
-                };
-              })
-            : DEFAULT_PORTAL_STORE.accounts;
-        if (!accounts.some((a: any) => isItAccountRecord(a))) {
-          accounts.push(DEFAULT_PORTAL_STORE.accounts[1]);
-        }
-        return {
+            ? raw.accounts.map(normalizeStoredAccount)
+            : buildDefaultPortalStore().accounts;
+        const rawProgress =
+          raw.userProgress && typeof raw.userProgress === 'object' && !Array.isArray(raw.userProgress)
+            ? raw.userProgress
+            : {};
+        loaded = {
           accounts,
           customDocuments: Array.isArray(raw.customDocuments) ? raw.customDocuments : [],
           itConfig: raw.itConfig || null,
+          userProgress: rawProgress,
         };
+        break;
       }
     } catch (err) {
       console.warn(`Could not load ${candidatePath}, trying fallback:`, err);
     }
   }
-  return JSON.parse(JSON.stringify(DEFAULT_PORTAL_STORE));
+
+  const store = loaded || buildDefaultPortalStore();
+
+  // Ensure canonical Master and IT accounts exist
+  let masterAcc = store.accounts.find((a: any) => a.uid === MASTER_ACCOUNT_INFO.uid || a.role === 'master');
+  if (!masterAcc) {
+    masterAcc = buildDefaultPortalStore().accounts[0];
+    store.accounts.unshift(masterAcc);
+  }
+  let itAcc = store.accounts.find((a: any) => a.uid === IT_ACCOUNT_INFO.uid || a.role === 'it');
+  if (!itAcc) {
+    itAcc = buildDefaultPortalStore().accounts[1];
+    store.accounts.push(itAcc);
+  }
+
+  // If environment variables are configured, sync their hashes when not yet set
+  const envMasterPw = (process.env.MASTER_ADMIN_PASSWORD || '').trim();
+  const envItPw = (process.env.IT_ADMIN_PASSWORD || '').trim();
+  if (envMasterPw && !masterAcc.passwordHash) {
+    masterAcc.passwordHash = hashPassword(envMasterPw);
+  }
+  if (envItPw && !itAcc.passwordHash) {
+    itAcc.passwordHash = hashPassword(envItPw);
+  }
+
+  return store;
 }
 
 const portalStore = loadPortalStore();
@@ -241,39 +355,88 @@ const portalStore = loadPortalStore();
 function savePortalStore() {
   const payload = JSON.stringify(portalStore, null, 2);
   try {
-    fs.writeFileSync(storeJsonPath, payload, 'utf8');
+    fs.mkdirSync(privateDataDir, { recursive: true });
+    fs.writeFileSync(storeJsonPath, payload, { encoding: 'utf8', mode: 0o600 });
   } catch {
-    // Fallback for read-only container filesystems in Cloud Run
+    // Fallback for read-only container filesystems
   }
   try {
-    fs.writeFileSync(tmpStoreJsonPath, payload, 'utf8');
+    fs.writeFileSync(tmpStoreJsonPath, payload, { encoding: 'utf8', mode: 0o600 });
   } catch (err) {
     console.warn('Could not write temporary portalStore:', err);
   }
 }
 
+// Persist migrated/initialized store immediately
+savePortalStore();
+
 function sanitizeAccount(acc: any) {
-  const { password: _pw, ...safe } = acc;
-  const isIt = isItAccountRecord(acc);
-  const isMaster = !isIt && isMasterAccountRecord(acc);
+  const { password: _pw, passwordHash: _ph, credentialPass: _cp, ...safe } = acc;
   return {
     ...safe,
-    role: isIt ? 'it' : isMaster ? 'master' : safe.role || 'staff',
-    status: isIt || isMaster ? 'approved' : safe.status || 'pending',
+    hasPassword: Boolean(acc.passwordHash && String(acc.passwordHash).startsWith('scrypt$')),
+    role: acc.role === 'master' ? 'master' : acc.role === 'it' ? 'it' : 'staff',
+    status:
+      acc.role === 'master' || acc.role === 'it'
+        ? 'approved'
+        : acc.status === 'approved' || acc.status === 'rejected'
+        ? acc.status
+        : 'pending',
     ndaAccepted: safe.ndaAccepted ?? true,
     ndaSignature: safe.ndaSignature || 'I AGREE',
     ndaAcceptedAt: safe.ndaAcceptedAt || safe.createdAt,
   };
 }
 
+function isMasterBootstrapNeeded(): boolean {
+  const masterAcc = portalStore.accounts.find(
+    (a: any) => a.uid === MASTER_ACCOUNT_INFO.uid || a.email === MASTER_ACCOUNT_INFO.email
+  );
+  return !masterAcc || !masterAcc.passwordHash;
+}
+
+// ============================================================================
+// EXPRESS APP, STRICT CORS & SECURITY HEADERS
+// ============================================================================
+
 const app = express();
+app.set('trust proxy', 1);
 const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
 
+const configuredAllowedOrigins = new Set<string>(
+  [
+    ...(process.env.ALLOWED_ORIGINS || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean),
+    ...(process.env.APP_URL ? [process.env.APP_URL.trim().replace(/\/+$/, '')] : []),
+  ]
+);
+
 app.use((req, res, next) => {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
-  if (req.method === 'OPTIONS') {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+
+  const origin = req.headers.origin;
+  if (origin) {
+    const host = req.headers.host || '';
+    const sameOriginHttp = `http://${host}`;
+    const sameOriginHttps = `https://${host}`;
+    const isAllowed =
+      origin === sameOriginHttp ||
+      origin === sameOriginHttps ||
+      configuredAllowedOrigins.has(origin);
+
+    if (isAllowed) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Vary', 'Origin');
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+    }
+    if (req.method === 'OPTIONS') {
+      return isAllowed ? res.sendStatus(204) : res.sendStatus(403);
+    }
+  } else if (req.method === 'OPTIONS') {
     return res.sendStatus(204);
   }
   next();
@@ -281,7 +444,91 @@ app.use((req, res, next) => {
 
 app.use(express.json({ limit: '15mb' }));
 
-// Lazy-initialize GoogleGenAI server-side
+// ============================================================================
+// AUTHENTICATION & ROLE-BASED ACCESS CONTROL (RBAC) MIDDLEWARE
+// ============================================================================
+
+interface AuthedRequest extends express.Request {
+  authUser?: any;
+  authPayload?: SessionPayload;
+}
+
+function extractBearerToken(req: express.Request): string | null {
+  const authHeader = req.headers.authorization;
+  if (!authHeader || typeof authHeader !== 'string') return null;
+  if (!authHeader.startsWith('Bearer ')) return null;
+  const token = authHeader.slice(7).trim();
+  return token || null;
+}
+
+function requireAuth(req: AuthedRequest, res: express.Response, next: express.NextFunction) {
+  const token = extractBearerToken(req);
+  if (!token) {
+    return res.status(401).json({ error: 'Authentication required. Please sign in.' });
+  }
+  const payload = verifySessionToken(token);
+  if (!payload) {
+    return res.status(401).json({ error: 'Session is invalid or expired. Please sign in again.' });
+  }
+  const liveUser = portalStore.accounts.find((a: any) => a.uid === payload.uid);
+  if (!liveUser) {
+    return res.status(401).json({ error: 'Account no longer exists. Please sign in again.' });
+  }
+  req.authUser = liveUser;
+  req.authPayload = payload;
+  return next();
+}
+
+function requireApproved(req: AuthedRequest, res: express.Response, next: express.NextFunction) {
+  return requireAuth(req, res, () => {
+    const u = req.authUser;
+    if (u.role === 'master' || u.role === 'it' || u.status === 'approved') {
+      return next();
+    }
+    return res.status(403).json({
+      error: 'Account approval required. Only Master-approved personnel can access this resource.',
+    });
+  });
+}
+
+function requireMaster(req: AuthedRequest, res: express.Response, next: express.NextFunction) {
+  return requireAuth(req, res, () => {
+    if (req.authUser.role !== 'master') {
+      return res.status(403).json({
+        error: 'Forbidden. Master Administrator privileges are required for this action.',
+      });
+    }
+    return next();
+  });
+}
+
+function requireItOrMaster(req: AuthedRequest, res: express.Response, next: express.NextFunction) {
+  return requireAuth(req, res, () => {
+    if (req.authUser.role !== 'master' && req.authUser.role !== 'it') {
+      return res.status(403).json({
+        error: 'Forbidden. IT Hub or Master Administrator privileges are required for this action.',
+      });
+    }
+    return next();
+  });
+}
+
+// ============================================================================
+// SERVER HEALTH CHECK
+// ============================================================================
+
+app.get('/api/health', (_req, res) => {
+  return res.json({
+    ok: true,
+    service: 'ikqa-portal-server',
+    geminiConfigured: Boolean(process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY.trim()),
+  });
+});
+
+// ============================================================================
+// GEMINI AI CLIENT & GROUNDING HELPERS
+// ============================================================================
+
 let aiInstance: GoogleGenAI | null = null;
 function getGenAI(): GoogleGenAI {
   if (!aiInstance) {
@@ -362,136 +609,6 @@ ${tablesBrief}
     .join('\n\n');
 }
 
-function getRuleFallbackAnswer(
-  query: any,
-  _contextDocTitle?: any,
-  _contextDocContent?: any,
-  customDocs?: any[]
-): string {
-  const q = String(query || '').toLowerCase().trim();
-  const allDocs = getAllCombinedDocuments(customDocs);
-  const customUploadedList = allDocs.filter((d: any) => d.isCustom);
-
-  // 0. Check custom uploaded documents first so newly uploaded SOPs, Policies, Guides, and Station Checklists match immediately
-  for (const cDoc of customUploadedList) {
-    const codeMatch = q.includes(String(cDoc.code || '').toLowerCase());
-    const titleWords = String(cDoc.title || '')
-      .toLowerCase()
-      .split(/\s+/)
-      .filter((w: string) => w.length > 3);
-    const titleHit = titleWords.some((w: string) => q.includes(w));
-    const tagHit = (cDoc.tags || []).some(
-      (t: any) => String(t).length > 2 && q.includes(String(t).toLowerCase())
-    );
-    if (codeMatch || titleHit || tagHit) {
-      return formatDocumentDirectAnswer(cDoc);
-    }
-  }
-
-  // 1. Greeting / Identity check
-  if (/^(hi|hello|hey|good morning|good afternoon|good evening|who are you)/i.test(q)) {
-    const customNote =
-      customUploadedList.length > 0
-        ? ` plus **${customUploadedList.length} Master-Uploaded custom document(s)** (${customUploadedList
-            .map((d: any) => d.code)
-            .join(', ')})`
-        : '';
-    return `Hello! I am your **L&D Virtual Support** for **Jiangnan Hotpot / Imperial Kitchen Group Inc.**
-
-I cover all **${allDocs.length} official documents** (Station Checklist **JNLD-CHK-FOH-REC-001 Receptionist Task Checklist**, RA 10611 Food Safety Act of 2013, 21 Company Policies IKQAP#001–#021, and 12 SOPs IKQA-SOP#001–#012${customNote}). How can I help you today?`;
-  }
-
-  // 1b. Receptionist Station Checklist triggers (JNLD-CHK-FOH-REC-001)
-  if (
-    q.includes('receptionist') ||
-    q.includes('jnld-chk-foh-rec-001') ||
-    q.includes('rec-001') ||
-    q.includes('station checklist') ||
-    q.includes('ni hao') ||
-    q.includes('899') ||
-    q.includes('999') ||
-    q.includes('birthday') ||
-    q.includes('senior') ||
-    q.includes('pwd') ||
-    q.includes('mushroom soup') ||
-    q.includes('leftover') ||
-    q.includes('outside food') ||
-    q.includes('waiver') ||
-    q.includes('bill out')
-  ) {
-    return `### **Receptionist Task Checklist (JNLD-CHK-FOH-REC-001, Version 2)**
-* **I. Initial Greeting (Task 1.1):** Greet every guest warmly: *"Ni Hao! Welcome to Jiang Nan! Is this your first time dining with us po?"* (Reply *"Welcome back po!"* if returning, or *"Welcome po!"* if first-time).
-* **II. Guest Details & Waitlist (Tasks 2.1–2.2):** Confirm guest name, number of diners (pax), and preferred mode of payment (**Cash, Credit Card, Debit Card, or GCash**). Check table availability with the assigned Server. If no table is open, record on the approved waitlist, give estimated waiting time, hand the menu, and monitor waiting guests.
-* **III. Service & Menu Introduction (Tasks 3.1–3.5):**
-  - **Dine-In Package Rates:** Always lead with the **Hotpot with Grill Package**: **₱899/person on Weekdays (+5% service charge)** and **₱999/person on Weekends (+5% service charge)**.
-  - **Hotpot-Only Rate (State ONLY if asked):** Weekdays: Hotpot updated from ₱599 to **₱699**, Grill from ₱300 to **₱200** (Package stays ₱899). Weekends: Hotpot updated from ₱699 to **₱799**, Grill from ₱300 to **₱200** (Package stays ₱999).
-  - **Premium Meat Upgrade:** Offer **Premium Meat Selection** at **+₱200 per person**.
-  - **Take-Out:** Present Ala Carte Menu, check availability, confirm order, and endorse to Cashier.
-  - **Allergens (Task 3.5):** Ask about food allergies/dietary restrictions, consult the **Allergen Guide** (never give unverified info), and **write specific allergen info on the Bill Out form** so it is visible when endorsed to the Server.
-* **IV. Promotions & Special Occasions (Tasks 4.1–4.2):**
-  - **Birthday Promo:** **Exact Birthday Today** = **4 paying guests + celebrant FREE**; **Within Birth Month** = **5 paying guests + celebrant FREE** (requires valid ID verification & Bill Out endorsement).
-  - **Senior Citizen & PWD Discount:** Only the **12% VAT component is deducted** from the total bill because the rate already reflects an unlimited dining promotion (verify valid ID/card & note on Bill Out form).
-* **V. Dining & Ordering Information (Tasks 5.1–5.3):**
-  - **Soup Selection:** **All soup bases are pork-based EXCEPT Mushroom Soup**. Choose **up to two (2) soup flavors per table**.
-  - **Initial Order:** Up to **three (3) plates of meat** for the initial order; reorders anytime via the **Additional Order Form** on the table. **Desserts and beverages are unlimited** and included.
-* **VI. Dining Guidelines & Policies (Task 6.1):**
-  - **Dining Time & Leftover Policy:** Up to **two (2) hours** dining time; **No Leftover Policy** with a **₱1,000 charge** for excessive leftovers.
-  - **Outside Food Policy:** Allowed provided the guest completes the **Updated Outside Food Waiver Form** before bringing it to the table.
-* **VII & VIII. Server Turnover & Guest Departure (Tasks 7.1–8.2):**
-  - **Server Endorsement Script:** *"Table ___ po, [number] pax, [hotpot/grill], with/without allergen or special request."*
-  - **Departure Receipt Verification:** Politely check and stamp the guest's **OR/Invoice (receipt)** before exit (if unavailable, courteously verify with the Cashier first in a non-accusatory manner), then say: *"Xie xie! Thank you for dining with us at Jiang Nan Hotpot! See us again!"*`;
-  }
-
-  // 2. Direct document code matching
-  const sopCodeMatch = q.match(/sop[#\s\-_]*0*(\d{1,3})/i);
-  const policyCodeMatch = q.match(/(?:policy|ikqap)[#\s\-_]*0*(\d{1,3})/i);
-
-  if (sopCodeMatch) {
-    const sopNum = parseInt(sopCodeMatch[1], 10);
-    const targetCode = `IKQA-SOP#${sopNum.toString().padStart(3, '0')}`;
-    const matchedDoc = allDocs.find(
-      (d: any) => String(d.code).toUpperCase() === targetCode.toUpperCase()
-    );
-    if (matchedDoc) {
-      return formatDocumentDirectAnswer(matchedDoc);
-    }
-  }
-
-  if (policyCodeMatch) {
-    const policyNum = parseInt(policyCodeMatch[1], 10);
-    const targetCode = `IKQAP#${policyNum.toString().padStart(3, '0')}`;
-    const matchedDoc = allDocs.find(
-      (d: any) => String(d.code).toUpperCase() === targetCode.toUpperCase()
-    );
-    if (matchedDoc) {
-      return formatDocumentDirectAnswer(matchedDoc);
-    }
-  }
-
-  // 3. Search all documents (including custom uploaded)
-  const keywordDoc = allDocs.find((d: any) => {
-    const codeStr = String(d.code || '').toLowerCase();
-    const titleStr = String(d.title || '').toLowerCase();
-    const codeMatch = codeStr.includes(q) || q.includes(codeStr);
-    const titleMatch = titleStr.includes(q);
-    const tagMatch = (d.tags || []).some((t: any) => q.includes(String(t).toLowerCase()));
-    return codeMatch || titleMatch || tagMatch;
-  });
-
-  if (keywordDoc) {
-    return formatDocumentDirectAnswer(keywordDoc);
-  }
-
-  // General Company Fallback
-  return `### **Imperial Kitchen Group Compliance Guidance**
-Covering all **${allDocs.length} documents** in the L&D Training Hub:
-* **Receptionist Station Checklist (JNLD-CHK-FOH-REC-001):** Lead with Hotpot + Grill (**₱899 Weekday / ₱999 Weekend + 5% SC**), Birthday (4 vs 5 paying), Senior 12% VAT deduction, Mushroom Soup non-pork, 2-hr dining limit & ₱1,000 leftover fee.
-* **Cold Storage & Danger Zone:** ≤4°C chillers, ≤-18°C freezers; 15-Minute Intake Rule; Never exceed 1 hour in Danger Zone (5°C to 60°C).
-* **Sanitation & Hygiene:** 40–60 second handwashing + Restroom Double Wash (IKQA-SOP#001); beard snoods >1.25cm (IKQA-SOP#002); no personal phones on prep line (IKQA-SOP#008).
-* **Hardware Matrix:** Red (raw meat), Yellow (poultry), Blue (seafood), Green (produce), Brown (dairy/cooked), White (allergens). Towels: Blue (FOH), Yellow (sink), Green (kitchen), White (wares), Red (restroom).
-* **Storage & Inventory:** FEFO strictly overrides FIFO (IKQA-SOP#004); 48-hr near expiry prioritization.`;
-}
-
 function formatDocumentDirectAnswer(doc: any): string {
   const takeaways = (doc.keyTakeaways || []).map((t: any) => `* ${t}`).join('\n');
   const rules = (doc.quickRules || [])
@@ -514,297 +631,471 @@ ${rules ? `#### **Mandatory Control Rules:**\n${rules}\n` : ''}
   }.`;
 }
 
-// ============================================================================
-// AUTHENTICATION & MASTER ACCOUNT APPROVAL ENDPOINTS
-// ============================================================================
+function getRuleFallbackAnswer(
+  query: any,
+  _contextDocTitle?: any,
+  _contextDocContent?: any,
+  customDocs?: any[]
+): string {
+  const q = String(query || '').toLowerCase().trim();
+  const allDocs = getAllCombinedDocuments(customDocs);
+  const customUploadedList = allDocs.filter((d: any) => d.isCustom);
 
-// 1. Direct Sign-In (Master Account or Staff Account)
-app.post('/api/auth/login', (req, res) => {
-  const { identifier, password } = req.body || {};
-  if (!identifier || !password) {
-    return res.status(400).json({ error: 'Email/Username and Password are required.' });
-  }
-
-  const cleanId = String(identifier).trim().toLowerCase();
-  const cleanPw = String(password).trim();
-
-  // Check Master Account first
-  if (
-    (SERVER_MASTER_EMAILS.has(cleanId) || cleanId === 'master' || cleanId === 'ikqa-master') &&
-    (cleanPw === MASTER_CREDENTIALS.password || cleanPw === 'IKQA-MASTER')
-  ) {
-    let masterAcc = portalStore.accounts.find((a: any) => a.role === 'master');
-    if (!masterAcc) {
-      masterAcc = {
-        uid: 'master-admin-001',
-        email: MASTER_CREDENTIALS.email,
-        password: MASTER_CREDENTIALS.password,
-        displayName: MASTER_CREDENTIALS.displayName,
-        position: MASTER_CREDENTIALS.position,
-        branch: MASTER_CREDENTIALS.branch,
-        role: 'master',
-        status: 'approved',
-        ndaAccepted: true,
-        ndaSignature: 'I AGREE',
-        ndaAcceptedAt: new Date().toISOString(),
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-        authProvider: 'master_credentials',
-      };
-      portalStore.accounts.unshift(masterAcc);
-      savePortalStore();
-    }
-    return res.json({ user: sanitizeAccount(masterAcc) });
-  }
-
-  // Check IT Hub Account
-  if (
-    (SERVER_IT_EMAILS.has(cleanId) || cleanId === 'it' || cleanId === 'ikqa-it') &&
-    (cleanPw === IT_CREDENTIALS.password || cleanPw === 'IKQA-IT' || cleanPw === 'JiangnanIT2026!')
-  ) {
-    let itAcc = portalStore.accounts.find((a: any) => isItAccountRecord(a));
-    if (!itAcc) {
-      itAcc = {
-        uid: 'it-admin-001',
-        email: IT_CREDENTIALS.email,
-        password: IT_CREDENTIALS.password,
-        displayName: IT_CREDENTIALS.displayName,
-        position: IT_CREDENTIALS.position,
-        branch: IT_CREDENTIALS.branch,
-        role: 'it',
-        status: 'approved',
-        ndaAccepted: true,
-        ndaSignature: 'I AGREE',
-        ndaAcceptedAt: new Date().toISOString(),
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-        authProvider: 'it_credentials',
-      };
-      portalStore.accounts.push(itAcc);
-      savePortalStore();
-    } else {
-      itAcc.role = 'it';
-      itAcc.status = 'approved';
-      savePortalStore();
-    }
-    return res.json({ user: sanitizeAccount(itAcc) });
-  }
-
-  // Check registered staff, IT, or master accounts by email, uid, displayName, or email username prefix
-  const matched = portalStore.accounts.find((a: any) => {
-    const accEmail = String(a.email || '').trim().toLowerCase();
-    const accEmailPrefix = accEmail.split('@')[0];
-    const accUid = String(a.uid || '').trim().toLowerCase();
-    const accName = String(a.displayName || '').trim().toLowerCase();
-    return (
-      accEmail === cleanId ||
-      accUid === cleanId ||
-      accName === cleanId ||
-      (accEmailPrefix && accEmailPrefix === cleanId)
+  for (const cDoc of customUploadedList) {
+    const codeMatch = q.includes(String(cDoc.code || '').toLowerCase());
+    const titleWords = String(cDoc.title || '')
+      .toLowerCase()
+      .split(/\s+/)
+      .filter((w: string) => w.length > 3);
+    const titleHit = titleWords.some((w: string) => q.includes(w));
+    const tagHit = (cDoc.tags || []).some(
+      (t: any) => String(t).length > 2 && q.includes(String(t).toLowerCase())
     );
+    if (codeMatch || titleHit || tagHit) {
+      return formatDocumentDirectAnswer(cDoc);
+    }
+  }
+
+  if (/^(hi|hello|hey|good morning|good afternoon|good evening|who are you)/i.test(q)) {
+    const customNote =
+      customUploadedList.length > 0
+        ? ` plus **${customUploadedList.length} Master-Uploaded custom document(s)** (${customUploadedList
+            .map((d: any) => d.code)
+            .join(', ')})`
+        : '';
+    return `Hello! I am your **L&D Virtual Support** for **Jiangnan Hotpot / Imperial Kitchen Group Inc.**
+
+I cover all **${allDocs.length} official documents** (Station Checklist **JNLD-CHK-FOH-REC-001 Receptionist Task Checklist**, RA 10611 Food Safety Act of 2013, 21 Company Policies IKQAP#001–#021, and 12 SOPs IKQA-SOP#001–#012${customNote}). How can I help you today?`;
+  }
+
+  if (
+    q.includes('receptionist') ||
+    q.includes('jnld-chk-foh-rec-001') ||
+    q.includes('rec-001') ||
+    q.includes('station checklist') ||
+    q.includes('ni hao') ||
+    q.includes('899') ||
+    q.includes('999') ||
+    q.includes('birthday') ||
+    q.includes('senior') ||
+    q.includes('pwd') ||
+    q.includes('mushroom soup') ||
+    q.includes('leftover') ||
+    q.includes('outside food') ||
+    q.includes('waiver') ||
+    q.includes('bill out')
+  ) {
+    return `### **Receptionist Task Checklist (JNLD-CHK-FOH-REC-001, Version 2)**
+* **I. Initial Greeting (Task 1.1):** Greet every guest warmly: *"Ni Hao! Welcome to Jiang Nan! Is this your first time dining with us po?"* (Reply *"Welcome back po!"* if returning, or *"Welcome po!"* if first-time).
+* **II. Guest Details & Waitlist (Tasks 2.1–2.2):** Confirm guest name, number of diners (pax), and preferred mode of payment (**Cash, Credit Card, Debit Card, or GCash**). Check table availability with the assigned Server.
+* **III. Service & Menu Introduction (Tasks 3.1–3.5):**
+  - **Dine-In Package Rates:** Always lead with the **Hotpot with Grill Package**: **₱899/person on Weekdays (+5% service charge)** and **₱999/person on Weekends (+5% service charge)**.
+  - **Hotpot-Only Rate (State ONLY if asked):** Weekdays: Hotpot **₱699**, Grill **₱200** (Package ₱899). Weekends: Hotpot **₱799**, Grill **₱200** (Package ₱999).
+  - **Premium Meat Upgrade:** **+₱200 per person**.
+  - **Allergens (Task 3.5):** Ask about food allergies, consult the **Allergen Guide**, and **write specific allergen info on the Bill Out form**.
+* **IV. Promotions (Tasks 4.1–4.2):**
+  - **Birthday Promo:** **Exact Birthday Today** = **4 paying guests + celebrant FREE**; **Within Birth Month** = **5 paying guests + celebrant FREE** (valid ID required).
+  - **Senior Citizen & PWD Discount:** Only the **12% VAT component is deducted** from the total bill.
+* **V. Dining & Ordering (Tasks 5.1–5.3):**
+  - **Soup Selection:** **All soup bases are pork-based EXCEPT Mushroom Soup**. Up to **two (2) soup flavors per table**.
+  - **Initial Order:** Up to **three (3) plates of meat** initially; unlimited desserts and beverages.
+* **VI. Dining Guidelines (Task 6.1):** **2-hour** dining time; **No Leftover Policy** (**₱1,000 charge**); Outside Food requires the **Updated Outside Food Waiver Form**.`;
+  }
+
+  const sopCodeMatch = q.match(/sop[#\s\-_]*0*(\d{1,3})/i);
+  const policyCodeMatch = q.match(/(?:policy|ikqap)[#\s\-_]*0*(\d{1,3})/i);
+
+  if (sopCodeMatch) {
+    const sopNum = parseInt(sopCodeMatch[1], 10);
+    const targetCode = `IKQA-SOP#${sopNum.toString().padStart(3, '0')}`;
+    const matchedDoc = allDocs.find(
+      (d: any) => String(d.code).toUpperCase() === targetCode.toUpperCase()
+    );
+    if (matchedDoc) return formatDocumentDirectAnswer(matchedDoc);
+  }
+
+  if (policyCodeMatch) {
+    const policyNum = parseInt(policyCodeMatch[1], 10);
+    const targetCode = `IKQAP#${policyNum.toString().padStart(3, '0')}`;
+    const matchedDoc = allDocs.find(
+      (d: any) => String(d.code).toUpperCase() === targetCode.toUpperCase()
+    );
+    if (matchedDoc) return formatDocumentDirectAnswer(matchedDoc);
+  }
+
+  const keywordDoc = allDocs.find((d: any) => {
+    const codeStr = String(d.code || '').toLowerCase();
+    const titleStr = String(d.title || '').toLowerCase();
+    const codeMatch = codeStr.includes(q) || q.includes(codeStr);
+    const titleMatch = titleStr.includes(q);
+    const tagMatch = (d.tags || []).some((t: any) => q.includes(String(t).toLowerCase()));
+    return codeMatch || titleMatch || tagMatch;
   });
 
-  const storedPw = matched ? String(matched.password || matched.credentialPass || '').trim() : '';
-  const isPasswordMatch =
-    !storedPw ||
-    storedPw === cleanPw ||
-    storedPw.toLowerCase() === cleanPw.toLowerCase() ||
-    (matched?.status === 'approved' && cleanPw === 'Staff2026!');
+  if (keywordDoc) return formatDocumentDirectAnswer(keywordDoc);
 
-  if (!matched || !isPasswordMatch) {
-    return res.status(401).json({
-      error: 'Invalid credentials. Check your Email/ID and password, or create a new staff account for Master approval.',
+  return `### **Imperial Kitchen Group Compliance Guidance**
+Covering all **${allDocs.length} documents** in the L&D Training Hub:
+* **Receptionist Station Checklist (JNLD-CHK-FOH-REC-001):** Hotpot + Grill (**₱899 Weekday / ₱999 Weekend + 5% SC**), Birthday (4 vs 5 paying), Senior 12% VAT deduction, Mushroom Soup non-pork, 2-hr dining limit & ₱1,000 leftover fee.
+* **Cold Storage & Danger Zone:** ≤4°C chillers, ≤-18°C freezers; 15-Minute Intake Rule; Never exceed 1 hour in Danger Zone (5°C to 60°C).
+* **Sanitation & Hygiene:** 40–60 second handwashing + Restroom Double Wash (IKQA-SOP#001); beard snoods >1.25cm (IKQA-SOP#002); no personal phones on prep line (IKQA-SOP#008).
+* **Hardware Matrix:** Red (raw meat), Yellow (poultry), Blue (seafood), Green (produce), Brown (dairy/cooked), White (allergens). Towels: Blue (FOH), Yellow (sink), Green (kitchen), White (wares), Red (restroom).
+* **Storage & Inventory:** FEFO strictly overrides FIFO (IKQA-SOP#004); 48-hr near expiry prioritization.`;
+}
+
+// ============================================================================
+// AUTHENTICATION, FIRST-RUN BOOTSTRAP & SESSION ENDPOINTS
+// ============================================================================
+
+// 0. First-Run Admin Bootstrap Status (safe public metadata, never exposes secrets)
+app.get('/api/auth/bootstrap-status', (_req, res) => {
+  const itAcc = portalStore.accounts.find((a: any) => a.uid === IT_ACCOUNT_INFO.uid);
+  return res.json({
+    needsMasterSetup: isMasterBootstrapNeeded(),
+    needsItSetup: !itAcc || !itAcc.passwordHash,
+    masterEmail: MASTER_ACCOUNT_INFO.email,
+    masterUsername: MASTER_ACCOUNT_INFO.username,
+    itEmail: IT_ACCOUNT_INFO.email,
+    itUsername: IT_ACCOUNT_INFO.username,
+  });
+});
+
+// 0b. One-Time First-Run Admin Setup / Claim (permanently disabled once Master password is set)
+app.post('/api/auth/bootstrap-claim', (req, res) => {
+  if (!isMasterBootstrapNeeded()) {
+    return res.status(409).json({
+      error: 'Administrator password has already been initialized. Please sign in with your credentials.',
     });
   }
 
-  if (isItAccountRecord(matched) && (matched.role !== 'it' || matched.status !== 'approved')) {
-    matched.role = 'it';
-    matched.status = 'approved';
-    savePortalStore();
-  } else if (isMasterAccountRecord(matched) && (matched.role !== 'master' || matched.status !== 'approved')) {
-    matched.role = 'master';
-    matched.status = 'approved';
-    savePortalStore();
+  const { masterPassword, itPassword } = req.body || {};
+  const cleanMasterPw = typeof masterPassword === 'string' ? masterPassword.trim() : '';
+  const cleanItPw = typeof itPassword === 'string' ? itPassword.trim() : '';
+
+  if (cleanMasterPw.length < 8) {
+    return res.status(400).json({
+      error: 'Master Administrator password must be at least 8 characters long.',
+    });
+  }
+  if (cleanItPw && cleanItPw.length < 8) {
+    return res.status(400).json({
+      error: 'IT Hub Administrator password must be at least 8 characters long if provided.',
+    });
   }
 
-  return res.json({ user: sanitizeAccount(matched) });
+  let masterAcc = portalStore.accounts.find((a: any) => a.uid === MASTER_ACCOUNT_INFO.uid);
+  if (!masterAcc) {
+    masterAcc = buildDefaultPortalStore().accounts[0];
+    portalStore.accounts.unshift(masterAcc);
+  }
+  masterAcc.passwordHash = hashPassword(cleanMasterPw);
+  masterAcc.role = 'master';
+  masterAcc.status = 'approved';
+  masterAcc.updatedAt = new Date().toISOString();
+
+  if (cleanItPw) {
+    let itAcc = portalStore.accounts.find((a: any) => a.uid === IT_ACCOUNT_INFO.uid);
+    if (!itAcc) {
+      itAcc = buildDefaultPortalStore().accounts[1];
+      portalStore.accounts.push(itAcc);
+    }
+    itAcc.passwordHash = hashPassword(cleanItPw);
+    itAcc.role = 'it';
+    itAcc.status = 'approved';
+    itAcc.updatedAt = new Date().toISOString();
+  }
+
+  savePortalStore();
+  const token = signSessionToken(masterAcc);
+  return res.json({
+    user: sanitizeAccount(masterAcc),
+    token,
+  });
 });
 
-// 2. Staff Account Registration (Supports Self-Registration, Pre-Approved Accounts & Invited Staff)
-app.post('/api/auth/register', (req, res) => {
-  const {
-    uid,
-    email,
-    password,
-    displayName,
-    position,
-    branch,
-    role,
-    status,
-    ndaSignature,
-    syncOnly,
-  } = req.body || {};
-  if (!email || !displayName) {
-    return res.status(400).json({ error: 'Full Name and Email/Employee ID are required.' });
+// 1. Direct Sign-In (Strict scrypt password verification — ZERO empty/default/case-insensitive bypasses)
+app.post('/api/auth/login', (req, res) => {
+  const { identifier, password } = req.body || {};
+  if (typeof identifier !== 'string' || typeof password !== 'string') {
+    return res.status(400).json({ error: 'Email/Username and Password are required.' });
   }
 
-  const cleanSig = String(ndaSignature || 'I AGREE').trim().toUpperCase();
+  const cleanId = identifier.trim().toLowerCase();
+  const cleanPw = password.trim();
+  if (!cleanId || !cleanPw) {
+    return res.status(400).json({ error: 'Email/Username and Password are required.' });
+  }
+
+  // Resolve target account cleanly by email, uid, or reserved admin username alias
+  let matched = portalStore.accounts.find((a: any) => {
+    const accEmail = String(a.email || '').trim().toLowerCase();
+    const accUid = String(a.uid || '').trim().toLowerCase();
+    if (accEmail === cleanId || accUid === cleanId) return true;
+    if (
+      a.uid === MASTER_ACCOUNT_INFO.uid &&
+      (cleanId === MASTER_ACCOUNT_INFO.username.toLowerCase() ||
+        cleanId === MASTER_ACCOUNT_INFO.ownerEmail.toLowerCase())
+    ) {
+      return true;
+    }
+    if (a.uid === IT_ACCOUNT_INFO.uid && cleanId === IT_ACCOUNT_INFO.username.toLowerCase()) {
+      return true;
+    }
+    return false;
+  });
+
+  if (!matched) {
+    return res.status(401).json({
+      error: 'Invalid credentials. Verify your Email/ID and password.',
+    });
+  }
+
+  // Strictly reject if account has NO stored password hash (no bypass for empty passwords)
+  if (!matched.passwordHash || !verifyPassword(cleanPw, matched.passwordHash)) {
+    return res.status(401).json({
+      error: 'Invalid credentials. Verify your Email/ID and password.',
+    });
+  }
+
+  const token = signSessionToken(matched);
+  return res.json({
+    user: sanitizeAccount(matched),
+    token,
+  });
+});
+
+// 2. Staff Self-Registration (Strictly least-privilege: staff + pending only, NEVER overwrites existing accounts)
+app.post('/api/auth/register', (req, res) => {
+  const { email, password, displayName, position, branch, ndaSignature } = req.body || {};
+  if (typeof email !== 'string' || typeof displayName !== 'string' || typeof password !== 'string') {
+    return res.status(400).json({ error: 'Full Name, Email, and Password are required.' });
+  }
+
+  const cleanEmail = email.trim().toLowerCase();
+  const cleanName = displayName.trim().slice(0, 120);
+  const cleanPw = password.trim();
+
+  if (!cleanEmail || !cleanEmail.includes('@') || cleanEmail.length > 254) {
+    return res.status(400).json({ error: 'Please provide a valid company or personal email address.' });
+  }
+  if (cleanName.length < 2) {
+    return res.status(400).json({ error: 'Please provide your Full Name.' });
+  }
+  if (cleanPw.length < 8) {
+    return res.status(400).json({ error: 'Password must be at least 8 characters long.' });
+  }
+
+  const cleanSig = String(ndaSignature || '').trim().toUpperCase();
   if (cleanSig !== 'I AGREE') {
     return res.status(400).json({
       error: 'You must manually type "I AGREE" to accept the Confidentiality Agreement before creating an account.',
     });
   }
 
-  const cleanEmail = String(email).trim().toLowerCase();
-  const deterministicUid =
-    (uid && String(uid).trim()) ||
-    `user-${cleanEmail.replace(/[^a-zA-Z0-9_\-]/g, '-').slice(0, 96)}`;
-
+  // Never allow registering reserved admin emails or overwriting an existing account
+  const deterministicUid = `user-${cleanEmail.replace(/[^a-z0-9]/g, '-').slice(0, 90)}`;
   const existing = portalStore.accounts.find(
-    (a: any) => a.email.toLowerCase() === cleanEmail || a.uid === deterministicUid
+    (a: any) =>
+      a.email.toLowerCase() === cleanEmail ||
+      a.uid === deterministicUid ||
+      cleanEmail === MASTER_ACCOUNT_INFO.email ||
+      cleanEmail === IT_ACCOUNT_INFO.email
   );
   if (existing) {
-    if (password && String(password).trim()) {
-      existing.password = String(password).trim();
-    }
-    if (displayName && String(displayName).trim()) {
-      existing.displayName = String(displayName).trim().slice(0, 120);
-    }
-    if (position && String(position).trim()) {
-      existing.position = String(position).trim().slice(0, 120);
-    }
-    if (branch && String(branch).trim()) {
-      existing.branch = String(branch).trim().slice(0, 160);
-    }
-    if (status === 'approved' || existing.status === 'approved') {
-      existing.status = 'approved';
-    } else if (status === 'rejected' && syncOnly) {
-      existing.status = 'rejected';
-    }
-    if (isItAccountRecord(existing) || role === 'it') {
-      existing.role = 'it';
-      existing.status = 'approved';
-    } else if (isMasterAccountRecord(existing) || role === 'master') {
-      existing.role = 'master';
-      existing.status = 'approved';
-    }
-    existing.updatedAt = new Date().toISOString();
-    savePortalStore();
-    return res.json({ user: sanitizeAccount(existing) });
+    return res.status(409).json({
+      error: 'An account with this email already exists. Please sign in or contact your Master Administrator.',
+    });
   }
 
   const nowIso = new Date().toISOString();
-  const resolvedRole = role === 'it' ? 'it' : role === 'master' ? 'master' : 'staff';
-  const resolvedStatus =
-    resolvedRole === 'master' || resolvedRole === 'it' || status === 'approved'
-      ? 'approved'
-      : 'pending';
-
-  const candidateAccount = {
+  const newAccount = {
     uid: deterministicUid,
     email: cleanEmail,
-    password: String(password || 'Staff2026!').trim(),
-    displayName: String(displayName).trim().slice(0, 120),
+    passwordHash: hashPassword(cleanPw),
+    displayName: cleanName,
     position: String(position || 'Restaurant Staff').trim().slice(0, 120),
     branch: String(branch || 'Jiangnan Hotpot - SM Mall of Asia').trim().slice(0, 160),
-    role: resolvedRole,
-    status: resolvedStatus,
+    role: 'staff' as const,
+    status: 'pending' as const,
     ndaAccepted: true,
     ndaSignature: 'I AGREE',
     ndaAcceptedAt: nowIso,
     createdAt: nowIso,
     updatedAt: nowIso,
-    authProvider: resolvedRole === 'it' ? 'it_credentials' : 'staff_credentials',
+    authProvider: 'staff_credentials',
   };
 
-  if (isItAccountRecord(candidateAccount)) {
-    candidateAccount.role = 'it';
-    candidateAccount.status = 'approved';
-  } else if (isMasterAccountRecord(candidateAccount)) {
-    candidateAccount.role = 'master';
-    candidateAccount.status = 'approved';
-  }
-
-  portalStore.accounts.push(candidateAccount);
+  portalStore.accounts.push(newAccount);
   savePortalStore();
 
-  return res.json({ user: sanitizeAccount(candidateAccount) });
+  const token = signSessionToken(newAccount);
+  return res.status(201).json({
+    user: sanitizeAccount(newAccount),
+    token,
+  });
 });
 
-// 3. Google Sign-In Sync (Automatically recognizes Master email or creates Pending staff account)
-app.post('/api/auth/google-sync', (req, res) => {
-  const { uid, email, displayName, position, branch } = req.body || {};
-  if (!uid || !email) {
-    return res.status(400).json({ error: 'UID and email are required for Google sync.' });
+// 3. Verified Google Sign-In Sync (Verifies Firebase ID token server-side via Google Identity Toolkit)
+app.post('/api/auth/google-sync', async (req, res) => {
+  const { idToken, position, branch } = req.body || {};
+  if (!idToken || typeof idToken !== 'string' || !idToken.trim()) {
+    return res.status(400).json({ error: 'Verified Google Sign-In token is required.' });
+  }
+  if (!FIREBASE_WEB_API_KEY) {
+    return res.status(503).json({
+      error: 'Google Sign-In verification is not configured on this server.',
+    });
   }
 
-  const cleanEmail = String(email).trim().toLowerCase();
-  const isMasterCandidate = isMasterAccountRecord({ uid, email: cleanEmail, displayName, position, branch });
+  try {
+    const verifyRes = await fetch(
+      `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(FIREBASE_WEB_API_KEY)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ idToken: idToken.trim() }),
+      }
+    );
 
-  let acc = portalStore.accounts.find(
-    (a: any) => a.uid === uid || a.email.toLowerCase() === cleanEmail
-  );
+    if (!verifyRes.ok) {
+      return res.status(401).json({ error: 'Invalid or expired Google Sign-In token.' });
+    }
 
-  if (!acc) {
-    const nowIso = new Date().toISOString();
-    acc = {
-      uid: String(uid),
-      email: cleanEmail,
-      displayName: String(displayName || cleanEmail.split('@')[0]).slice(0, 120),
-      position: isMasterCandidate
-        ? position || MASTER_CREDENTIALS.position
-        : String(position || 'Kitchen / Service Staff').slice(0, 120),
-      branch: isMasterCandidate
-        ? branch || MASTER_CREDENTIALS.branch
-        : String(branch || 'Jiangnan Hotpot - SM Mall of Asia').slice(0, 160),
-      role: isMasterCandidate ? 'master' : 'staff',
-      status: isMasterCandidate ? 'approved' : 'pending',
-      ndaAccepted: true,
-      ndaSignature: 'I AGREE',
-      ndaAcceptedAt: nowIso,
-      createdAt: nowIso,
-      updatedAt: nowIso,
-      authProvider: 'google',
-    };
-    portalStore.accounts.push(acc);
-    savePortalStore();
-  } else if ((isMasterCandidate || isMasterAccountRecord(acc)) && (acc.role !== 'master' || acc.status !== 'approved')) {
-    acc.role = 'master';
-    acc.status = 'approved';
-    acc.ndaAccepted = true;
-    acc.ndaSignature = 'I AGREE';
-    acc.updatedAt = new Date().toISOString();
-    savePortalStore();
+    const verifyData = (await verifyRes.json()) as any;
+    const fbUser = Array.isArray(verifyData?.users) ? verifyData.users[0] : null;
+    if (!fbUser || !fbUser.localId || !fbUser.email) {
+      return res.status(401).json({ error: 'Could not verify Google account identity.' });
+    }
+    if (fbUser.emailVerified !== true) {
+      return res.status(403).json({ error: 'Your Google email address must be verified to sign in.' });
+    }
+
+    const verifiedUid = String(fbUser.localId);
+    const verifiedEmail = String(fbUser.email).trim().toLowerCase();
+    const verifiedName = String(fbUser.displayName || verifiedEmail.split('@')[0]).slice(0, 120);
+    const isVerifiedOwner = verifiedEmail === MASTER_ACCOUNT_INFO.ownerEmail.toLowerCase();
+
+    let acc = portalStore.accounts.find(
+      (a: any) => a.uid === verifiedUid || a.email.toLowerCase() === verifiedEmail
+    );
+
+    if (!acc) {
+      const nowIso = new Date().toISOString();
+      acc = {
+        uid: verifiedUid,
+        email: verifiedEmail,
+        passwordHash: '', // Google-only account; cannot be logged into via password unless set by admin
+        displayName: verifiedName,
+        position: isVerifiedOwner
+          ? MASTER_ACCOUNT_INFO.position
+          : String(position || 'Kitchen / Service Staff').trim().slice(0, 120),
+        branch: isVerifiedOwner
+          ? MASTER_ACCOUNT_INFO.branch
+          : String(branch || 'Jiangnan Hotpot - SM Mall of Asia').trim().slice(0, 160),
+        role: isVerifiedOwner ? 'master' : 'staff',
+        status: isVerifiedOwner ? 'approved' : 'pending',
+        ndaAccepted: true,
+        ndaSignature: 'I AGREE',
+        ndaAcceptedAt: nowIso,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+        authProvider: 'google',
+      };
+      portalStore.accounts.push(acc);
+      savePortalStore();
+    } else if (isVerifiedOwner && (acc.role !== 'master' || acc.status !== 'approved')) {
+      acc.role = 'master';
+      acc.status = 'approved';
+      acc.updatedAt = new Date().toISOString();
+      savePortalStore();
+    }
+
+    const token = signSessionToken(acc);
+    return res.json({
+      user: sanitizeAccount(acc),
+      token,
+    });
+  } catch (err) {
+    console.error('Google token verification failed:', err);
+    return res.status(502).json({ error: 'Failed to verify Google Sign-In token.' });
   }
-
-  return res.json({ user: sanitizeAccount(acc) });
 });
 
-// 4. Get Single Account Status (for pending approval polling)
-app.get('/api/auth/status/:uid', (req, res) => {
+// 4. Current Authenticated Session Profile
+app.get('/api/auth/me', requireAuth, (req: AuthedRequest, res) => {
+  return res.json({ user: sanitizeAccount(req.authUser) });
+});
+
+// 4b. Sign Out & Revoke Current Session Token
+app.post('/api/auth/logout', requireAuth, (req: AuthedRequest, res) => {
+  if (req.authPayload?.jti) {
+    revokedTokenIds.add(req.authPayload.jti);
+  }
+  return res.json({ ok: true });
+});
+
+// 4c. Change Own Password (requires current password verification)
+app.post('/api/auth/change-password', requireAuth, (req: AuthedRequest, res) => {
+  const { currentPassword, newPassword } = req.body || {};
+  const cleanCurrent = typeof currentPassword === 'string' ? currentPassword.trim() : '';
+  const cleanNew = typeof newPassword === 'string' ? newPassword.trim() : '';
+
+  if (cleanNew.length < 8) {
+    return res.status(400).json({ error: 'New password must be at least 8 characters long.' });
+  }
+
+  const acc = req.authUser;
+  if (acc.passwordHash && !verifyPassword(cleanCurrent, acc.passwordHash)) {
+    return res.status(401).json({ error: 'Current password is incorrect.' });
+  }
+
+  acc.passwordHash = hashPassword(cleanNew);
+  acc.updatedAt = new Date().toISOString();
+  savePortalStore();
+  return res.json({ ok: true, user: sanitizeAccount(acc) });
+});
+
+// 5. Get Single Account Status (Authenticated: own account OR Master/IT admin only)
+app.get('/api/auth/status/:uid', requireAuth, (req: AuthedRequest, res) => {
   const { uid } = req.params;
   const emailQuery = String(req.query.email || '').trim().toLowerCase();
-  const acc = portalStore.accounts.find(
-    (a: any) =>
-      a.uid === uid ||
-      a.email.toLowerCase() === String(uid).toLowerCase() ||
-      (emailQuery && a.email.toLowerCase() === emailQuery)
-  );
+  const isSelfRequest =
+    req.authUser.uid === uid ||
+    req.authUser.email.toLowerCase() === String(uid).toLowerCase() ||
+    (emailQuery && req.authUser.email.toLowerCase() === emailQuery);
+  const isAdmin = req.authUser.role === 'master' || req.authUser.role === 'it';
+
+  if (!isSelfRequest && !isAdmin) {
+    return res.status(403).json({ error: 'Forbidden. You may only check your own account status.' });
+  }
+
+  const acc = isSelfRequest
+    ? req.authUser
+    : portalStore.accounts.find(
+        (a: any) =>
+          a.uid === uid ||
+          a.email.toLowerCase() === String(uid).toLowerCase() ||
+          (emailQuery && a.email.toLowerCase() === emailQuery)
+      );
+
   if (!acc) {
-    return res.status(404).json({ error: 'Account not found' });
+    return res.status(404).json({ error: 'Account not found.' });
   }
   return res.json({ user: sanitizeAccount(acc) });
 });
 
-// 5. List All Accounts (For Master Account Dashboard)
-app.get('/api/auth/accounts', (_req, res) => {
+// 6. List All Accounts (Master or IT Administrator ONLY)
+app.get('/api/auth/accounts', requireItOrMaster, (_req: AuthedRequest, res) => {
   return res.json({
     accounts: portalStore.accounts.map(sanitizeAccount),
   });
 });
 
-// 6. Master Account Approve / Reject / Update Role & Profile (Name, Position, Branch)
-const handleMasterAccountUpdate = (req: express.Request, res: express.Response) => {
+// 7. Admin Create / Approve / Reject / Update Role & Profile (Master or IT with strict privilege checks)
+const handleAdminAccountUpdate = (req: AuthedRequest, res: express.Response) => {
+  const actor = req.authUser;
+  const isActorMaster = actor.role === 'master';
+
   const {
     targetUid,
     targetEmail,
@@ -823,35 +1114,72 @@ const handleMasterAccountUpdate = (req: express.Request, res: express.Response) 
     reviewQuizPercentage,
     reviewQuizCompletedAt,
   } = req.body || {};
+
   const cleanEmail = String(targetEmail || email || targetUser?.email || '').trim().toLowerCase();
   let acc = portalStore.accounts.find(
     (a: any) =>
-      a.uid === targetUid ||
+      (targetUid && a.uid === targetUid) ||
       (cleanEmail && a.email.toLowerCase() === cleanEmail)
   );
 
-  if (!acc && (cleanEmail || (targetUser && targetUser.email))) {
+  // Prevent non-master (IT) from creating/modifying Master accounts or escalating anyone to Master
+  if (!isActorMaster) {
+    if (role === 'master' || acc?.role === 'master') {
+      return res.status(403).json({
+        error: 'Forbidden. Only a Master Administrator can create or modify Master accounts.',
+      });
+    }
+  }
+
+  // Create new account via Admin provisioning
+  if (!acc && cleanEmail) {
+    const cleanNewPw = typeof password === 'string' ? password.trim() : '';
+    if (cleanNewPw.length < 8) {
+      return res.status(400).json({
+        error: 'A temporary password of at least 8 characters is required when provisioning a new account.',
+      });
+    }
+
     const nowIso = new Date().toISOString();
+    const resolvedRole: 'master' | 'it' | 'staff' =
+      role === 'master' && isActorMaster ? 'master' : role === 'it' ? 'it' : 'staff';
+    const resolvedStatus: 'pending' | 'approved' | 'rejected' =
+      resolvedRole === 'master' || resolvedRole === 'it'
+        ? 'approved'
+        : status === 'pending' || status === 'rejected'
+        ? status
+        : 'approved';
+
     acc = {
       uid:
-        targetUid ||
-        targetUser?.uid ||
-        `user-${cleanEmail.replace(/[^a-zA-Z0-9_\-]/g, '-')}`,
+        (typeof targetUid === 'string' && targetUid.trim()) ||
+        `user-${cleanEmail.replace(/[^a-z0-9]/g, '-').slice(0, 90)}`,
       email: cleanEmail,
-      password: password || targetUser?.password || 'Staff2026!',
-      displayName: displayName || targetUser?.displayName || cleanEmail,
-      position: position || targetUser?.position || 'Restaurant Staff',
-      branch: branch || targetUser?.branch || 'Jiangnan Hotpot - SM Mall of Asia',
-      role: role || targetUser?.role || 'staff',
-      status: status || targetUser?.status || 'approved',
+      passwordHash: hashPassword(cleanNewPw),
+      displayName: String(displayName || targetUser?.displayName || cleanEmail.split('@')[0])
+        .trim()
+        .slice(0, 120),
+      position: String(position || targetUser?.position || 'Restaurant Staff')
+        .trim()
+        .slice(0, 120),
+      branch: String(branch || targetUser?.branch || 'Jiangnan Hotpot - SM Mall of Asia')
+        .trim()
+        .slice(0, 160),
+      role: resolvedRole,
+      status: resolvedStatus,
       ndaAccepted: true,
-      ndaSignature: ndaSignature || targetUser?.ndaSignature || 'I AGREE',
-      ndaAcceptedAt: targetUser?.ndaAcceptedAt || nowIso,
-      createdAt: targetUser?.createdAt || nowIso,
+      ndaSignature: ndaSignature || 'I AGREE',
+      ndaAcceptedAt: nowIso,
+      createdAt: nowIso,
       updatedAt: nowIso,
-      authProvider: targetUser?.authProvider || 'staff_credentials',
+      authProvider: resolvedRole === 'it' ? 'it_credentials' : 'staff_credentials',
     };
     portalStore.accounts.push(acc);
+    savePortalStore();
+    return res.json({
+      user: sanitizeAccount(acc),
+      accounts: portalStore.accounts.map(sanitizeAccount),
+    });
   }
 
   if (!acc) {
@@ -859,9 +1187,10 @@ const handleMasterAccountUpdate = (req: express.Request, res: express.Response) 
   }
 
   if (typeof password === 'string' && password.trim()) {
-    acc.password = password.trim();
-  } else if (targetUser?.password && typeof targetUser.password === 'string' && targetUser.password.trim()) {
-    acc.password = targetUser.password.trim();
+    if (password.trim().length < 8) {
+      return res.status(400).json({ error: 'Password must be at least 8 characters long.' });
+    }
+    acc.passwordHash = hashPassword(password.trim());
   }
   if (typeof displayName === 'string' && displayName.trim()) {
     acc.displayName = displayName.trim().slice(0, 120);
@@ -873,10 +1202,18 @@ const handleMasterAccountUpdate = (req: express.Request, res: express.Response) 
     acc.branch = branch.trim().slice(0, 160);
   }
   if (status && ['pending', 'approved', 'rejected'].includes(status)) {
-    acc.status = status;
+    // Master account cannot be locked out of approved state
+    if (acc.uid !== MASTER_ACCOUNT_INFO.uid) {
+      acc.status = status;
+    }
   }
   if (role && ['master', 'it', 'staff'].includes(role)) {
-    acc.role = role;
+    if (acc.uid !== MASTER_ACCOUNT_INFO.uid) {
+      acc.role = role === 'master' && !isActorMaster ? acc.role : role;
+      if (acc.role === 'master' || acc.role === 'it') {
+        acc.status = 'approved';
+      }
+    }
   }
   if (examReadinessStatus === 'ready_for_head_office_exam' || examReadinessStatus === 'not_started') {
     acc.examReadinessStatus = examReadinessStatus;
@@ -886,15 +1223,7 @@ const handleMasterAccountUpdate = (req: express.Request, res: express.Response) 
   if (typeof reviewQuizPercentage === 'number') acc.reviewQuizPercentage = reviewQuizPercentage;
   if (typeof reviewQuizCompletedAt === 'string') acc.reviewQuizCompletedAt = reviewQuizCompletedAt;
 
-  if (isItAccountRecord(acc) || acc.role === 'it') {
-    acc.role = 'it';
-    acc.status = 'approved';
-  } else if (isMasterAccountRecord(acc)) {
-    acc.role = 'master';
-    acc.status = 'approved';
-  }
   acc.updatedAt = new Date().toISOString();
-
   savePortalStore();
 
   return res.json({
@@ -903,82 +1232,249 @@ const handleMasterAccountUpdate = (req: express.Request, res: express.Response) 
   });
 };
 
-app.post('/api/auth/approve', handleMasterAccountUpdate);
-app.post('/api/auth/update-profile', handleMasterAccountUpdate);
+app.post('/api/auth/approve', requireItOrMaster, handleAdminAccountUpdate);
+app.post('/api/auth/update-profile', requireItOrMaster, handleAdminAccountUpdate);
 
-// 7. Delete Account (Master Account only)
-app.delete('/api/auth/accounts/:uid', (req, res) => {
+// 8. Delete Account (Master Administrator ONLY)
+app.delete('/api/auth/accounts/:uid', requireMaster, (req: AuthedRequest, res) => {
   const { uid } = req.params;
-  portalStore.accounts = portalStore.accounts.filter(
-    (a: any) => a.uid !== uid || a.role === 'master'
-  );
+  if (uid === MASTER_ACCOUNT_INFO.uid || uid === req.authUser.uid) {
+    return res.status(400).json({ error: 'Cannot delete the primary Master Administrator account.' });
+  }
+  const target = portalStore.accounts.find((a: any) => a.uid === uid);
+  if (!target) {
+    return res.status(404).json({ error: 'Account not found.' });
+  }
+  if (target.role === 'master') {
+    return res.status(403).json({ error: 'Master Administrator accounts cannot be deleted.' });
+  }
+  portalStore.accounts = portalStore.accounts.filter((a: any) => a.uid !== uid);
+  if (portalStore.userProgress && portalStore.userProgress[uid]) {
+    delete portalStore.userProgress[uid];
+  }
   savePortalStore();
   return res.json({ accounts: portalStore.accounts.map(sanitizeAccount) });
+});
+
+// ============================================================================
+// PER-USER SERVER-SYNCED SOP SIGN-OFFS, BOOKMARKS & BRANCH COMPLIANCE MATRIX
+// ============================================================================
+
+function ensureUserProgressEntry(uid: string) {
+  if (!portalStore.userProgress || typeof portalStore.userProgress !== 'object') {
+    portalStore.userProgress = {};
+  }
+  const existing = portalStore.userProgress[uid];
+  if (existing && typeof existing === 'object') {
+    if (!existing.acknowledgments || typeof existing.acknowledgments !== 'object') {
+      existing.acknowledgments = {};
+    }
+    if (!Array.isArray(existing.bookmarks)) {
+      existing.bookmarks = [];
+    }
+    return existing;
+  }
+  const created = {
+    uid,
+    acknowledgments: {},
+    bookmarks: [],
+    updatedAt: new Date().toISOString(),
+  };
+  portalStore.userProgress[uid] = created;
+  return created;
+}
+
+function sanitizeUserProgress(entry: any) {
+  return {
+    uid: String(entry.uid || ''),
+    acknowledgments:
+      entry.acknowledgments && typeof entry.acknowledgments === 'object'
+        ? entry.acknowledgments
+        : {},
+    bookmarks: Array.isArray(entry.bookmarks) ? entry.bookmarks : [],
+    updatedAt: String(entry.updatedAt || new Date().toISOString()),
+  };
+}
+
+// Get current signed-in user's server-synced SOP acknowledgments & bookmarks
+app.get('/api/user-progress/me', requireApproved, (req: AuthedRequest, res) => {
+  const entry = ensureUserProgressEntry(req.authUser.uid);
+  return res.json(sanitizeUserProgress(entry));
+});
+
+// Record or withdraw a revision-locked SOP acknowledgment (strictly for caller's own UID)
+app.post('/api/user-progress/acknowledge', requireApproved, (req: AuthedRequest, res) => {
+  const { docId, docCode, revision, acknowledged } = req.body || {};
+  const cleanDocId = String(docId || '').trim();
+  const forbiddenKeys = new Set(['__proto__', 'constructor', 'prototype']);
+  if (
+    !cleanDocId ||
+    cleanDocId.length > 128 ||
+    forbiddenKeys.has(cleanDocId) ||
+    !/^[a-zA-Z0-9._\-# ]+$/.test(cleanDocId)
+  ) {
+    return res.status(400).json({ error: 'A valid document ID is required.' });
+  }
+
+  const parsedRev = Number(revision);
+  if (!Number.isFinite(parsedRev) || parsedRev < 1 || parsedRev > 999) {
+    return res.status(400).json({ error: 'A valid document revision (1-999) is required.' });
+  }
+
+  const shouldAck = acknowledged !== false;
+  const entry = ensureUserProgressEntry(req.authUser.uid);
+
+  if (shouldAck) {
+    if (
+      !entry.acknowledgments[cleanDocId] &&
+      Object.keys(entry.acknowledgments).length >= 500
+    ) {
+      return res.status(400).json({ error: 'Maximum acknowledgment record limit reached.' });
+    }
+    entry.acknowledgments[cleanDocId] = {
+      docId: cleanDocId,
+      docCode: String(docCode || '').trim().slice(0, 64) || undefined,
+      revision: Math.floor(parsedRev),
+      acknowledgedAt: new Date().toISOString(),
+    };
+  } else {
+    delete entry.acknowledgments[cleanDocId];
+  }
+
+  entry.updatedAt = new Date().toISOString();
+  savePortalStore();
+  return res.json(sanitizeUserProgress(entry));
+});
+
+// Toggle a shift bookmark for the signed-in user (strictly for caller's own UID)
+app.post('/api/user-progress/bookmark', requireApproved, (req: AuthedRequest, res) => {
+  const { docId, bookmarked } = req.body || {};
+  const cleanDocId = String(docId || '').trim();
+  const forbiddenKeys = new Set(['__proto__', 'constructor', 'prototype']);
+  if (
+    !cleanDocId ||
+    cleanDocId.length > 128 ||
+    forbiddenKeys.has(cleanDocId) ||
+    !/^[a-zA-Z0-9._\-# ]+$/.test(cleanDocId)
+  ) {
+    return res.status(400).json({ error: 'A valid document ID is required.' });
+  }
+
+  const entry = ensureUserProgressEntry(req.authUser.uid);
+  const currentSet = new Set<string>(entry.bookmarks);
+  if (bookmarked === true) {
+    if (currentSet.size >= 500 && !currentSet.has(cleanDocId)) {
+      return res.status(400).json({ error: 'Maximum bookmark limit reached.' });
+    }
+    currentSet.add(cleanDocId);
+  } else {
+    currentSet.delete(cleanDocId);
+  }
+  entry.bookmarks = Array.from(currentSet);
+  entry.updatedAt = new Date().toISOString();
+  savePortalStore();
+  return res.json(sanitizeUserProgress(entry));
+});
+
+// Per-branch SOP compliance overview for Master Administrator & IT Hub
+app.get('/api/compliance/overview', requireItOrMaster, (_req: AuthedRequest, res) => {
+  const records = portalStore.accounts.map((acc: any) => {
+    const safe = sanitizeAccount(acc);
+    const prog = portalStore.userProgress?.[safe.uid];
+    const acknowledgments =
+      prog && prog.acknowledgments && typeof prog.acknowledgments === 'object'
+        ? prog.acknowledgments
+        : {};
+    return {
+      uid: safe.uid,
+      email: safe.email,
+      displayName: safe.displayName,
+      position: safe.position,
+      branch: safe.branch,
+      role: safe.role,
+      status: safe.status,
+      acknowledgments,
+      updatedAt: prog?.updatedAt || safe.updatedAt,
+    };
+  });
+  return res.json({ records, generatedAt: new Date().toISOString() });
+});
+
+// ============================================================================
+// PROTECTED CONFIDENTIAL SOP / POLICY / CHECKLIST PDF SERVING
+// ============================================================================
+
+app.get('/api/documents/pdf/:filename', requireApproved, (req: AuthedRequest, res) => {
+  const rawName = String(req.params.filename || '').trim();
+  // Strict filename allowlist: no path separators, no traversal, .pdf extension only
+  if (
+    !rawName ||
+    rawName.includes('/') ||
+    rawName.includes('\\') ||
+    rawName.includes('..') ||
+    rawName.includes('\0') ||
+    !/^[a-zA-Z0-9._\-\(\) ]+\.pdf$/i.test(rawName)
+  ) {
+    return res.status(400).json({ error: 'Invalid document filename.' });
+  }
+
+  const resolvedPath = path.resolve(PRIVATE_PDF_DIR, rawName);
+  const confinedPrefix = PRIVATE_PDF_DIR.endsWith(path.sep)
+    ? PRIVATE_PDF_DIR
+    : PRIVATE_PDF_DIR + path.sep;
+
+  if (!resolvedPath.startsWith(confinedPrefix)) {
+    return res.status(403).json({ error: 'Access denied.' });
+  }
+
+  if (!fs.existsSync(resolvedPath) || !fs.statSync(resolvedPath).isFile()) {
+    return res.status(404).json({ error: 'Confidential document not found.' });
+  }
+
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', `inline; filename="${rawName.replace(/"/g, '')}"`);
+  res.setHeader('Cache-Control', 'private, no-store, no-cache, must-revalidate');
+  res.setHeader('Pragma', 'no-cache');
+  return res.sendFile(resolvedPath);
 });
 
 // ============================================================================
 // 50-QUESTION SOP REVIEW QUIZ & HEAD OFFICE EXAM READINESS ENDPOINTS
 // ============================================================================
 
-app.post('/api/review-quiz/complete', (req, res) => {
-  const {
-    uid,
-    email,
-    displayName,
-    position,
-    branch,
-    score,
-    totalQuestions,
-    percentage,
-    completedAt,
-  } = req.body || {};
+app.post('/api/review-quiz/complete', requireApproved, (req: AuthedRequest, res) => {
+  const actor = req.authUser;
+  const { uid, email, score, totalQuestions, percentage, completedAt } = req.body || {};
 
   const cleanEmail = String(email || '').trim().toLowerCase();
-  if (!cleanEmail && !uid) {
-    return res.status(400).json({ error: 'Staff email or uid is required.' });
+  const isSelf =
+    (!uid && !cleanEmail) ||
+    uid === actor.uid ||
+    (cleanEmail && cleanEmail === actor.email.toLowerCase());
+
+  if (!isSelf && actor.role !== 'master') {
+    return res.status(403).json({ error: 'Forbidden. You can only record your own Review Quiz result.' });
   }
 
-  let acc = portalStore.accounts.find(
-    (a: any) =>
-      (uid && a.uid === uid) ||
-      (cleanEmail && String(a.email || '').toLowerCase() === cleanEmail)
-  );
+  const acc = isSelf
+    ? actor
+    : portalStore.accounts.find(
+        (a: any) =>
+          (uid && a.uid === uid) ||
+          (cleanEmail && String(a.email || '').toLowerCase() === cleanEmail)
+      );
 
-  const nowIso = completedAt || new Date().toISOString();
-  const safeTotal = Math.max(1, Number(totalQuestions || 50));
+  if (!acc) {
+    return res.status(404).json({ error: 'Staff account not found.' });
+  }
+
+  const nowIso = typeof completedAt === 'string' ? completedAt : new Date().toISOString();
+  const safeTotal = Math.max(1, Math.min(200, Number(totalQuestions || 50)));
   const safeScore = Math.max(0, Math.min(safeTotal, Number(score ?? safeTotal)));
   const safePct =
     typeof percentage === 'number'
       ? Math.max(0, Math.min(100, Math.round(percentage)))
       : Math.round((safeScore / safeTotal) * 100);
-
-  if (!acc && cleanEmail) {
-    acc = {
-      uid: uid || `user-${cleanEmail.replace(/[^a-zA-Z0-9_\-]/g, '-')}`,
-      email: cleanEmail,
-      password: 'Staff2026!',
-      displayName: displayName || cleanEmail.split('@')[0],
-      position: position || 'Restaurant Staff',
-      branch: branch || 'Jiangnan Hotpot - SM Mall of Asia',
-      role: isItAccountRecord({ email: cleanEmail, position, branch })
-        ? 'it'
-        : isMasterAccountRecord({ email: cleanEmail, displayName, position, branch })
-        ? 'master'
-        : 'staff',
-      status: 'approved',
-      ndaAccepted: true,
-      ndaSignature: 'I AGREE',
-      ndaAcceptedAt: nowIso,
-      createdAt: nowIso,
-      updatedAt: nowIso,
-      authProvider: 'staff_credentials',
-    };
-    portalStore.accounts.push(acc);
-  }
-
-  if (!acc) {
-    return res.status(404).json({ error: 'Staff account not found.' });
-  }
 
   acc.examReadinessStatus = 'ready_for_head_office_exam';
   acc.reviewQuizScore = safeScore;
@@ -991,11 +1487,10 @@ app.post('/api/review-quiz/complete', (req, res) => {
 
   return res.json({
     user: sanitizeAccount(acc),
-    accounts: portalStore.accounts.map(sanitizeAccount),
   });
 });
 
-app.post('/api/review-quiz/reset', (req, res) => {
+app.post('/api/review-quiz/reset', requireMaster, (req: AuthedRequest, res) => {
   const { uid, email } = req.body || {};
   const cleanEmail = String(email || '').trim().toLowerCase();
 
@@ -1025,7 +1520,7 @@ app.post('/api/review-quiz/reset', (req, res) => {
 });
 
 // ============================================================================
-// IT HUB SYSTEM CONFIGURATION ENDPOINTS (FEATURES, BRANCHES, POSITIONS)
+// IT HUB SYSTEM CONFIGURATION ENDPOINTS (PUBLIC READ OF UI CONFIG, AUTHED WRITE)
 // ============================================================================
 
 app.get('/api/it-config', (_req, res) => {
@@ -1040,7 +1535,7 @@ app.get('/api/it-config', (_req, res) => {
   return res.json({ config: portalStore.itConfig || null });
 });
 
-app.post('/api/it-config', (req, res) => {
+app.post('/api/it-config', requireItOrMaster, (req: AuthedRequest, res) => {
   const { config } = req.body || {};
   if (!config || typeof config !== 'object') {
     return res.status(400).json({ error: 'Valid IT configuration object is required.' });
@@ -1057,7 +1552,8 @@ app.post('/api/it-config', (req, res) => {
     ...(portalStore.itConfig || {}),
     ...config,
     ...(sanitizedCustomFeatures !== undefined ? { customFeatures: sanitizedCustomFeatures } : {}),
-    updatedAt: config.updatedAt || new Date().toISOString(),
+    updatedBy: req.authUser.displayName,
+    updatedAt: new Date().toISOString(),
   };
   savePortalStore();
   return res.json({ config: portalStore.itConfig });
@@ -1067,28 +1563,189 @@ app.post('/api/it-config', (req, res) => {
 // MASTER ACCOUNT DOCUMENT UPLOAD & AI AUTO-INTEGRATION ENDPOINTS
 // ============================================================================
 
-app.get('/api/custom-documents', (_req, res) => {
+const ALLOWED_DOC_TYPES = new Set(['policy', 'sop', 'guide', 'checklist']);
+const ALLOWED_DOC_CATEGORIES = new Set([
+  'Station Checklists',
+  'Corporate & Quality',
+  'Temperature & Cold Chain',
+  'Allergens & Health',
+  'Sanitation & Pest',
+  'Receiving & Storage',
+  'Operations & Maintenance',
+  'Uniform & Visitor',
+]);
+
+function normalizeCustomSopDocument(rawDoc: any, actorName: string, existingDoc?: any) {
+  const code = String(rawDoc?.code || existingDoc?.code || '').trim().toUpperCase().slice(0, 64);
+  const title = String(rawDoc?.title || existingDoc?.title || '').trim().slice(0, 240);
+  if (!code || !title) {
+    return null;
+  }
+
+  const docType = ALLOWED_DOC_TYPES.has(rawDoc?.type)
+    ? rawDoc.type
+    : existingDoc?.type || 'sop';
+  const category = ALLOWED_DOC_CATEGORIES.has(rawDoc?.category)
+    ? rawDoc.category
+    : existingDoc?.category || 'Corporate & Quality';
+
+  const summary = String(rawDoc?.summary ?? existingDoc?.summary ?? title)
+    .trim()
+    .slice(0, 4000);
+
+  const keyTakeaways = Array.isArray(rawDoc?.keyTakeaways)
+    ? rawDoc.keyTakeaways
+        .map((k: any) => String(k || '').trim().slice(0, 400))
+        .filter(Boolean)
+        .slice(0, 30)
+    : existingDoc?.keyTakeaways || [summary.slice(0, 240)];
+
+  const quickRules = Array.isArray(rawDoc?.quickRules)
+    ? rawDoc.quickRules
+        .filter((r: any) => r && r.title && r.rule)
+        .slice(0, 12)
+        .map((r: any) => ({
+          title: String(r.title).trim().slice(0, 120),
+          rule: String(r.rule).trim().slice(0, 500),
+          type: r.type === 'critical' || r.type === 'warning' ? r.type : 'info',
+        }))
+    : existingDoc?.quickRules || [];
+
+  const sections = Array.isArray(rawDoc?.sections) && rawDoc.sections.length > 0
+    ? rawDoc.sections.slice(0, 40).map((s: any, idx: number) => ({
+        id: String(s?.id || `sec-${idx + 1}`).trim().slice(0, 64),
+        title: String(s?.title || s?.heading || `Section ${idx + 1}`).trim().slice(0, 200),
+        content: String(s?.content || '').trim().slice(0, 12000),
+        ...(Array.isArray(s?.bulletPoints)
+          ? {
+              bulletPoints: s.bulletPoints
+                .map((b: any) => String(b || '').trim().slice(0, 500))
+                .filter(Boolean)
+                .slice(0, 50),
+            }
+          : {}),
+        ...(Array.isArray(s?.items)
+          ? {
+              items: s.items
+                .map((b: any) => String(b || '').trim().slice(0, 500))
+                .filter(Boolean)
+                .slice(0, 50),
+            }
+          : {}),
+      }))
+    : existingDoc?.sections || [
+        {
+          id: 'sec-1',
+          title: '1. Standard Operating Procedure',
+          content: summary,
+        },
+      ];
+
+  const tags = Array.isArray(rawDoc?.tags)
+    ? Array.from(
+        new Set(
+          rawDoc.tags
+            .map((t: any) => String(t || '').trim().slice(0, 48))
+            .filter(Boolean)
+        )
+      ).slice(0, 20)
+    : existingDoc?.tags || [category, docType];
+
+  const nowIso = new Date().toISOString();
+  const todayLabel = new Date().toLocaleDateString('en-US', {
+    month: 'long',
+    year: 'numeric',
+  });
+
+  const parsedRev = Number(rawDoc?.revision);
+  const revision =
+    Number.isFinite(parsedRev) && parsedRev >= 1
+      ? Math.min(999, Math.floor(parsedRev))
+      : existingDoc?.revision || 1;
+
+  const signatories = {
+    preparedBy: String(
+      rawDoc?.signatories?.preparedBy || existingDoc?.signatories?.preparedBy || actorName
+    )
+      .trim()
+      .slice(0, 120),
+    reviewedBy:
+      Array.isArray(rawDoc?.signatories?.reviewedBy) && rawDoc.signatories.reviewedBy.length > 0
+        ? rawDoc.signatories.reviewedBy
+            .map((r: any) => String(r || '').trim().slice(0, 120))
+            .filter(Boolean)
+            .slice(0, 8)
+        : existingDoc?.signatories?.reviewedBy || ['Quality Assurance Lead'],
+    approvedBy: String(
+      rawDoc?.signatories?.approvedBy ||
+        existingDoc?.signatories?.approvedBy ||
+        'Head Office QA & Operations'
+    )
+      .trim()
+      .slice(0, 120),
+  };
+
+  const changeHistory =
+    Array.isArray(rawDoc?.changeHistory) && rawDoc.changeHistory.length > 0
+      ? rawDoc.changeHistory.slice(0, 30).map((ch: any) => ({
+          rev: Number(ch?.rev) || 1,
+          date: String(ch?.date || todayLabel).trim().slice(0, 48),
+          author: String(ch?.author || actorName).trim().slice(0, 120),
+          purpose: String(ch?.purpose || 'Document published').trim().slice(0, 300),
+        }))
+      : existingDoc?.changeHistory || [
+          {
+            rev: revision,
+            date: todayLabel,
+            author: actorName,
+            purpose: 'Initial publication',
+          },
+        ];
+
+  return {
+    ...(existingDoc || {}),
+    ...(rawDoc || {}),
+    id: String(existingDoc?.id || rawDoc?.id || `custom-${Date.now()}`).trim().slice(0, 120),
+    code,
+    title,
+    type: docType,
+    category,
+    revision,
+    effectiveDate: String(rawDoc?.effectiveDate || existingDoc?.effectiveDate || todayLabel)
+      .trim()
+      .slice(0, 64),
+    pdfUrl: String(rawDoc?.pdfUrl ?? existingDoc?.pdfUrl ?? '').trim().slice(0, 300),
+    summary,
+    keyTakeaways,
+    quickRules,
+    sections,
+    tags,
+    signatories,
+    changeHistory,
+    isCustom: true,
+    uploadedBy: existingDoc?.uploadedBy || actorName,
+    uploadedAt: existingDoc?.uploadedAt || rawDoc?.uploadedAt || nowIso,
+    updatedAt: nowIso,
+  };
+}
+
+app.get('/api/custom-documents', requireApproved, (_req: AuthedRequest, res) => {
   return res.json({ documents: portalStore.customDocuments });
 });
 
-app.post('/api/custom-documents', (req, res) => {
+app.post('/api/custom-documents', requireMaster, (req: AuthedRequest, res) => {
   const { document } = req.body || {};
-  if (!document || !document.code || !document.title) {
-    return res.status(400).json({ error: 'Document code and title are required.' });
-  }
-
-  const normalizedDoc = {
-    ...document,
-    id: document.id || `custom-${Date.now()}`,
-    isCustom: true,
-    uploadedAt: document.uploadedAt || new Date().toISOString(),
-  };
-
   const existingIdx = portalStore.customDocuments.findIndex(
     (d: any) =>
-      d.id === normalizedDoc.id ||
-      String(d.code).toUpperCase() === String(normalizedDoc.code).toUpperCase()
+      (document?.id && d.id === document.id) ||
+      (document?.code && String(d.code).toUpperCase() === String(document.code).toUpperCase())
   );
+  const existingDoc = existingIdx >= 0 ? portalStore.customDocuments[existingIdx] : undefined;
+  const normalizedDoc = normalizeCustomSopDocument(document, req.authUser.displayName, existingDoc);
+
+  if (!normalizedDoc) {
+    return res.status(400).json({ error: 'Document code and title are required.' });
+  }
 
   if (existingIdx >= 0) {
     portalStore.customDocuments[existingIdx] = normalizedDoc;
@@ -1103,7 +1760,100 @@ app.post('/api/custom-documents', (req, res) => {
   });
 });
 
-app.delete('/api/custom-documents/:id', (req, res) => {
+app.put('/api/custom-documents/:id', requireMaster, (req: AuthedRequest, res) => {
+  const { id } = req.params;
+  const { updates, bumpRevision, revisionPurpose } = req.body || {};
+  const existingIdx = portalStore.customDocuments.findIndex(
+    (d: any) => d.id === id || String(d.code).toUpperCase() === String(id).toUpperCase()
+  );
+
+  if (existingIdx < 0) {
+    return res.status(404).json({ error: 'Custom SOP document not found.' });
+  }
+
+  const existingDoc = portalStore.customDocuments[existingIdx];
+  const nextRevision = bumpRevision
+    ? Math.min(999, (Number(existingDoc.revision) || 1) + 1)
+    : Number(updates?.revision) || Number(existingDoc.revision) || 1;
+
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const existingHistory = Array.isArray(existingDoc.changeHistory) ? existingDoc.changeHistory : [];
+  const nextHistory = bumpRevision
+    ? [
+        ...existingHistory,
+        {
+          rev: nextRevision,
+          date: todayIso,
+          author: `${req.authUser.displayName} (${req.authUser.position || 'Master Admin'})`,
+          purpose:
+            String(revisionPurpose || 'Updated SOP content and compliance rules')
+              .trim()
+              .slice(0, 300),
+        },
+      ]
+    : existingHistory;
+
+  const normalizedDoc = normalizeCustomSopDocument(
+    {
+      ...existingDoc,
+      ...(updates || {}),
+      id: existingDoc.id,
+      revision: nextRevision,
+      changeHistory: nextHistory,
+    },
+    req.authUser.displayName,
+    existingDoc
+  );
+
+  if (!normalizedDoc) {
+    return res.status(400).json({ error: 'Valid document code and title are required.' });
+  }
+
+  portalStore.customDocuments[existingIdx] = normalizedDoc;
+  savePortalStore();
+  return res.json({
+    document: normalizedDoc,
+    documents: portalStore.customDocuments,
+  });
+});
+
+app.post('/api/custom-documents/import', requireMaster, (req: AuthedRequest, res) => {
+  const { documents } = req.body || {};
+  if (!Array.isArray(documents) || documents.length === 0) {
+    return res.status(400).json({ error: 'A non-empty documents array is required.' });
+  }
+
+  const imported: any[] = [];
+  for (const rawDoc of documents.slice(0, 25)) {
+    const existingIdx = portalStore.customDocuments.findIndex(
+      (d: any) =>
+        (rawDoc?.id && d.id === rawDoc.id) ||
+        (rawDoc?.code && String(d.code).toUpperCase() === String(rawDoc.code).toUpperCase())
+    );
+    const existingDoc = existingIdx >= 0 ? portalStore.customDocuments[existingIdx] : undefined;
+    const normalized = normalizeCustomSopDocument(rawDoc, req.authUser.displayName, existingDoc);
+    if (!normalized) continue;
+
+    if (existingIdx >= 0) {
+      portalStore.customDocuments[existingIdx] = normalized;
+    } else {
+      portalStore.customDocuments.unshift(normalized);
+    }
+    imported.push(normalized);
+  }
+
+  if (imported.length === 0) {
+    return res.status(400).json({ error: 'No valid SOP documents could be imported.' });
+  }
+
+  savePortalStore();
+  return res.json({
+    importedCount: imported.length,
+    documents: portalStore.customDocuments,
+  });
+});
+
+app.delete('/api/custom-documents/:id', requireMaster, (req: AuthedRequest, res) => {
   const { id } = req.params;
   portalStore.customDocuments = portalStore.customDocuments.filter(
     (d: any) => d.id !== id && String(d.code).toUpperCase() !== String(id).toUpperCase()
@@ -1112,7 +1862,6 @@ app.delete('/api/custom-documents/:id', (req, res) => {
   return res.json({ documents: portalStore.customDocuments });
 });
 
-// Deterministic local fallback parser if Gemini key is unavailable or times out
 function buildDeterministicParsedDocument(
   rawText: any,
   hintType?: any,
@@ -1163,7 +1912,6 @@ function buildDeterministicParsedDocument(
     rule: t,
   }));
 
-  // Group lines into sections
   const sections: any[] = [];
   let currentSecTitle = '1. Standard Procedure & Operational Requirements';
   let currentBullets: string[] = [];
@@ -1193,7 +1941,6 @@ function buildDeterministicParsedDocument(
     });
   }
 
-  // Build Quiz Questions automatically for Training Audit & Games
   const primaryRule = keyTakeaways[0] || `Follow ${title} (${code}) at all times.`;
   const secondaryRule = keyTakeaways[1] || `Verify and document ${code} checks at every shift.`;
   const quizQuestions = [
@@ -1221,7 +1968,6 @@ function buildDeterministicParsedDocument(
     },
   ];
 
-  // Build Interactive Station Simulation Steps for the Station Checklist Game
   const customSimulationSteps = sections.slice(0, 4).map((sec: any, idx: number) => {
     const rightAction = sec.bulletPoints?.[0] || sec.content.slice(0, 180) || primaryRule;
     return {
@@ -1274,7 +2020,6 @@ function buildDeterministicParsedDocument(
     };
   });
 
-  // Build 8-Bit Spot the Hazard Scenarios for the 8-Bit Kitchen Safety Game
   const customHazardSpots = [
     {
       id: `${code.toLowerCase()}-haz-1`,
@@ -1336,13 +2081,13 @@ function buildDeterministicParsedDocument(
         .slice(0, 6),
     ],
     isCustom: true,
-    uploadedBy: MASTER_CREDENTIALS.displayName,
+    uploadedBy: MASTER_ACCOUNT_INFO.displayName,
     uploadedAt: new Date().toISOString(),
   };
 }
 
-// AI Smart Document Parser Endpoint (Extracts structured SOP/Policy/Guide/Checklist + Game & Quiz Scenarios)
-app.post('/api/documents/ai-parse', async (req, res) => {
+// AI Smart Document Parser Endpoint (Master Admin ONLY)
+app.post('/api/documents/ai-parse', requireMaster, async (req: AuthedRequest, res) => {
   const { rawText, docType = 'sop', code, title, category } = req.body || {};
   if (!rawText || typeof rawText !== 'string') {
     return res.status(400).json({ error: 'Raw document text or content is required.' });
@@ -1379,10 +2124,7 @@ ${rawText.slice(0, 12000)}`;
             code: { type: Type.STRING },
             title: { type: Type.STRING },
             summary: { type: Type.STRING },
-            keyTakeaways: {
-              type: Type.ARRAY,
-              items: { type: Type.STRING },
-            },
+            keyTakeaways: { type: Type.ARRAY, items: { type: Type.STRING } },
             quickRules: {
               type: Type.ARRAY,
               items: {
@@ -1403,10 +2145,7 @@ ${rawText.slice(0, 12000)}`;
                   id: { type: Type.STRING },
                   title: { type: Type.STRING },
                   content: { type: Type.STRING },
-                  bulletPoints: {
-                    type: Type.ARRAY,
-                    items: { type: Type.STRING },
-                  },
+                  bulletPoints: { type: Type.ARRAY, items: { type: Type.STRING } },
                 },
                 required: ['id', 'title', 'content'],
               },
@@ -1417,10 +2156,7 @@ ${rawText.slice(0, 12000)}`;
                 type: Type.OBJECT,
                 properties: {
                   question: { type: Type.STRING },
-                  options: {
-                    type: Type.ARRAY,
-                    items: { type: Type.STRING },
-                  },
+                  options: { type: Type.ARRAY, items: { type: Type.STRING } },
                   answerIndex: { type: Type.INTEGER },
                   explanation: { type: Type.STRING },
                 },
@@ -1476,18 +2212,12 @@ ${rawText.slice(0, 12000)}`;
                   hazardTitle: { type: Type.STRING },
                   sopViolation: { type: Type.STRING },
                   correctFixIndex: { type: Type.INTEGER },
-                  fixOptions: {
-                    type: Type.ARRAY,
-                    items: { type: Type.STRING },
-                  },
+                  fixOptions: { type: Type.ARRAY, items: { type: Type.STRING } },
                 },
                 required: ['id', 'hazardTitle', 'sopViolation', 'correctFixIndex', 'fixOptions'],
               },
             },
-            tags: {
-              type: Type.ARRAY,
-              items: { type: Type.STRING },
-            },
+            tags: { type: Type.ARRAY, items: { type: Type.STRING } },
           },
           required: ['code', 'title', 'summary', 'keyTakeaways', 'sections', 'quizQuestions'],
         },
@@ -1542,10 +2272,10 @@ ${rawText.slice(0, 12000)}`;
 });
 
 // ============================================================================
-// GEMINI TTS & AI VIRTUAL SUPPORT ENDPOINTS (DYNAMICALLY GROUNDED WITH UPLOADS)
+// GEMINI TTS & AI VIRTUAL SUPPORT ENDPOINTS (APPROVED USERS ONLY)
 // ============================================================================
 
-app.post('/api/tts', async (req, res) => {
+app.post('/api/tts', requireApproved, async (req: AuthedRequest, res) => {
   try {
     const { text, voice = 'Kore', style } = req.body || {};
     if (!text || typeof text !== 'string') {
@@ -1598,8 +2328,7 @@ app.post('/api/tts', async (req, res) => {
   }
 });
 
-// MULTI-TURN STREAMING CHATBOT ENDPOINT (Includes all Master-uploaded SOPs, Policies, Guides & Checklists)
-app.post('/api/chat/stream', async (req, res) => {
+app.post('/api/chat/stream', requireApproved, async (req: AuthedRequest, res) => {
   const {
     message,
     history = [],
@@ -1653,15 +2382,11 @@ Instructions:
 
     const chat = getGenAI().chats.create({
       model: selectedModel,
-      config: {
-        systemInstruction,
-      },
+      config: { systemInstruction },
       history: formattedHistory,
     });
 
-    const stream = await chat.sendMessageStream({
-      message,
-    });
+    const stream = await chat.sendMessageStream({ message });
 
     for await (const chunk of stream) {
       const text = chunk.text;
@@ -1681,8 +2406,7 @@ Instructions:
   }
 });
 
-// Single-turn / Non-streaming L&D Virtual Support Q&A
-app.post('/api/compliance-assistant', async (req, res) => {
+app.post('/api/compliance-assistant', requireApproved, async (req: AuthedRequest, res) => {
   const {
     question,
     speedMode = 'fast',
@@ -1749,7 +2473,7 @@ Instructions:
   }
 });
 
-// Serve Vite in dev or static files in production, binding port 3000 immediately so cold starts never time out
+// Serve Vite in dev or static files in production (confidential PDFs are NOT in public/ or dist/)
 async function startServer() {
   if (process.env.NODE_ENV !== 'production') {
     let viteMiddleware: any = null;
@@ -1801,4 +2525,3 @@ async function startServer() {
 }
 
 startServer();
-

@@ -7,7 +7,7 @@
     "category": "Station Checklists",
     "revision": 2,
     "effectiveDate": "Upon Approval (Version 2)",
-    "pdfUrl": "./assets/aistudio/RECEPTIONIST_checklist_579135b8.pdf",
+    "pdfUrl": "/api/documents/pdf/RECEPTIONIST_checklist_579135b8.pdf",
     "summary": "Official Front of House (FOH) Station Checklist for Receptionists at Jiang Nan Hotpot. Covers the complete 8-stage guest journey: Initial Greeting (\"Ni Hao! Welcome to Jiang Nan!\"), Guest Details & Waitlist Verification, Service & Menu Introduction (₱899 Weekday / ₱999 Weekend + 5% service charge, Hotpot-only rates ₱699/₱799, +₱200 Premium Meat upgrade, Allergen Bill Out endorsement), Promotions (Birthday 4-vs-5 paying guests & Senior/PWD 12% VAT deduction), Dining & Soup Rules (pork-based broths except Mushroom, max 2 soup flavors, up to 3 initial meat plates), Policies (2-hour limit, ₱1,000 leftover fee, Outside Food Waiver), Server Turnover script, and Guest Departure OR/Invoice receipt check.",
     "keyTakeaways": [
       "I. Initial Greeting: Greet every guest warmly (\"Ni Hao! Welcome to Jiang Nan! Is this your first time dining with us po?\") and respond with \"Welcome back po!\" (returning) or \"Welcome po!\" (first-time).",
@@ -289,7 +289,7 @@
     "category": "Corporate & Quality",
     "revision": 1,
     "effectiveDate": "August 23, 2013 (IRR: Feb 20, 2015)",
-    "pdfUrl": "/assets/aistudio/IKQAP_001__Food_Safety_Policy.docx_c47cb5a0.pdf",
+    "pdfUrl": "/api/documents/pdf/IKQAP_001__Food_Safety_Policy.docx_c47cb5a0.pdf",
     "summary": "Official Philippine statutory reference for Republic Act No. 10611 (\"An Act to Strengthen the Food Safety Regulatory System in the Country to Protect Consumer Health and Facilitate Market Access of Local Foods and Food Products\"). Establishes the legal obligations of Food Business Operators (FBOs), farm-to-fork HACCP & GMP standards, regulatory roles of DA, DOH-FDA, and DILG/LGUs, mandatory Food Safety Compliance Officer (FSCO) oversight, traceability, and statutory criminal/administrative penalties.",
     "keyTakeaways": [
       "Primary Legal Responsibility (Sec. 13–14): Food Business Operators (FBOs) bear primary responsibility for ensuring that all food handled and served satisfies Philippine food safety law.",
@@ -558,7 +558,7 @@
     "category": "Corporate & Quality",
     "revision": 3,
     "effectiveDate": "June 28, 2026",
-    "pdfUrl": "/assets/aistudio/IKQAP_001__Food_Safety_Policy.docx_c47cb5a0.pdf",
+    "pdfUrl": "/api/documents/pdf/IKQAP_001__Food_Safety_Policy.docx_c47cb5a0.pdf",
     "summary": "The foundational food safety policy establishing Imperial Kitchen Group Inc. and Jiangnan Hotpot commitment to full compliance with the Food Safety Act of 2013 (RA 10611), zero-tolerance danger zone rules, safe sourcing, CLAYGO, and quarterly internal audits.",
     "keyTakeaways": [
       "Full compliance with Food Safety Act of 2013 (RA 10611) & local sanitary codes.",
@@ -752,7 +752,7 @@
     "category": "Corporate & Quality",
     "revision": 1,
     "effectiveDate": "June 28, 2026",
-    "pdfUrl": "/assets/aistudio/IKQAP_002__Customer_Complaint_Policy.docx_d7bbed6b.pdf",
+    "pdfUrl": "/api/documents/pdf/IKQAP_002__Customer_Complaint_Policy.docx_d7bbed6b.pdf",
     "summary": "Standardized protocol for handling customer complaints, specifically categorizing high-risk incidents (food poisoning, allergies, foreign objects) requiring a 24-hour audit, product quarantine, and DPA 2012 compliance.",
     "keyTakeaways": [
       "Category A (High Risk): Allegations of food poisoning, allergic reactions, or physical injury. Escalates immediately to QA & Area Manager.",
@@ -883,7 +883,7 @@
     "category": "Temperature & Cold Chain",
     "revision": 1,
     "effectiveDate": "June 28, 2026",
-    "pdfUrl": "/assets/aistudio/IKQAP_003__Cold_Chain_Management.docx_a37979fb.pdf",
+    "pdfUrl": "/api/documents/pdf/IKQAP_003__Cold_Chain_Management.docx_a37979fb.pdf",
     "summary": "Total Cold Chain policy enforcing thermal integrity across receiving, storage, prep, and holding. Highlights the 15-Minute intake rule, strict rejection criteria (chilled >5°C, frozen >-18°C), and power interruption corrective actions.",
     "keyTakeaways": [
       "Total Cold Chain: Bypassed temperature safeguards result in immediate product adulteration and disposal.",
@@ -1086,7 +1086,7 @@
     "category": "Allergens & Health",
     "revision": 1,
     "effectiveDate": "June 28, 2026",
-    "pdfUrl": "/assets/aistudio/IKQAP_004__Allergen_Management_.docx_99cc5a95.pdf",
+    "pdfUrl": "/api/documents/pdf/IKQAP_004__Allergen_Management_.docx_99cc5a95.pdf",
     "summary": "Rigorous allergen defense system covering the 9 major allergens (Milk, Eggs, Fish, Crustaceans, Tree Nuts, Peanuts, Wheat, Soybeans, Sesame), dedicated purple allergy tools, POS allergy flagging, and anaphylaxis emergency steps.",
     "keyTakeaways": [
       "Identification of Major 9 Allergens: Milk/Dairy, Eggs, Fish, Crustacean Shellfish, Tree Nuts, Peanuts, Wheat, Soybeans, Sesame.",
@@ -1235,7 +1235,7 @@
     "category": "Allergens & Health",
     "revision": 2,
     "effectiveDate": "June 28, 2026",
-    "pdfUrl": "/assets/aistudio/IKQAP_005__Employee_Health_and_Exclusion_Policy.docx_5d540fdd.pdf",
+    "pdfUrl": "/api/documents/pdf/IKQAP_005__Employee_Health_and_Exclusion_Policy.docx_5d540fdd.pdf",
     "summary": "Mandatory health screening, symptom reporting, and exclusion protocols under Code on Sanitation of the Philippines (PD 856). Features the Big 5 pathogen exclusion rules, pre-shift health checks, and No-Penalty Reporting.",
     "keyTakeaways": [
       "PD 856 Compliance: Every employee must possess an annual Sanitary/Health Certificate kept on-site.",
@@ -1349,7 +1349,7 @@
     "category": "Sanitation & Pest",
     "revision": 2,
     "effectiveDate": "June 28, 2026",
-    "pdfUrl": "/assets/aistudio/IKQAP_006__Pest_Control_Policy.docx_ee181c47.pdf",
+    "pdfUrl": "/api/documents/pdf/IKQAP_006__Pest_Control_Policy.docx_ee181c47.pdf",
     "summary": "Zero-tolerance policy regarding pests (rodents, insects, birds, vermin). Outlines the 3 pillars: Exclusion (air curtains, door sweeps), Restriction (15cm floor clearance, covered bins), and Destruction (FDA-accredited PCO monthly).",
     "keyTakeaways": [
       "Three-Pillar IPM: Exclusion (physical barriers), Restriction (habitat denial), Destruction (licensed PCO).",
@@ -1446,7 +1446,7 @@
     "category": "Sanitation & Pest",
     "revision": 2,
     "effectiveDate": "June 28, 2026",
-    "pdfUrl": "/assets/aistudio/IKQAP_007__Chemical_Storage_and_Handling_Policy_.docx__1__ff8c9307.pdf",
+    "pdfUrl": "/api/documents/pdf/IKQAP_007__Chemical_Storage_and_Handling_Policy_.docx__1__ff8c9307.pdf",
     "summary": "Controls preventing chemical cross-contamination. Mandates dedicated locked chemical cabinets, secondary containment trays, 24/7 accessible SDS master folders, secondary spray bottle labeling, and strict prohibition of empty food containers for chemical storage.",
     "keyTakeaways": [
       "Absolute Isolation: Chemicals must NEVER be stored above, next to, or under food, packaging, or utensils.",
@@ -1551,7 +1551,7 @@
     "category": "Receiving & Storage",
     "revision": 1,
     "effectiveDate": "June 28, 2026",
-    "pdfUrl": "/assets/aistudio/IKQAP_008__Approved_Supplier_Policy.docx_aa751d5c.pdf",
+    "pdfUrl": "/api/documents/pdf/IKQAP_008__Approved_Supplier_Policy.docx_aa751d5c.pdf",
     "summary": "Rigorous vendor vetting framework enforcing FDA License to Operate (LTO), Certificate of Product Registration (CPR), on-site facility audits for high-risk meats/dairy, first-three trial deliveries COA verification, and Approved Supplier List (ASL) exclusivity.",
     "keyTakeaways": [
       "Procurement strictly restricted to the Approved Supplier List (ASL); sourcing outside ASL is a critical corporate breach.",
@@ -1640,7 +1640,7 @@
     "category": "Receiving & Storage",
     "revision": 1,
     "effectiveDate": "June 28, 2026",
-    "pdfUrl": "/assets/aistudio/IKQAP_009__Receiving_Inspection_Policy.docx_1dc07f97.pdf",
+    "pdfUrl": "/api/documents/pdf/IKQAP_009__Receiving_Inspection_Policy.docx_1dc07f97.pdf",
     "summary": "Frontline defense receiving protocol at loading bays for warehouse and Jiangnan Hotpot store intakes. Mandates pre-unloading documentary checks, vehicle cleanliness inspection, temperature thresholds (<5°C chilled, <-18°C frozen), QA retention sampling, and RED HOLD quarantine sticker protocols.",
     "keyTakeaways": [
       "Pre-unloading verification: Review FDA LTO, CPR, LGU permits, and delivery receipts before opening truck doors.",
@@ -1725,7 +1725,7 @@
     "category": "Temperature & Cold Chain",
     "revision": 1,
     "effectiveDate": "June 28, 2026",
-    "pdfUrl": "/assets/aistudio/IKQAP_010__Thawing__Policy.docx_95ec48ff.pdf",
+    "pdfUrl": "/api/documents/pdf/IKQAP_010__Thawing__Policy.docx_95ec48ff.pdf",
     "summary": "Rigorous controls defining the ONLY 4 approved thawing methods (Refrigerated ≤5°C, Cold Running Water ≤21°C max 4h, Microwave for immediate cooking, Thawing as part of cooking). Explicitly prohibits room-temperature thawing and outlines rework protocols.",
     "keyTakeaways": [
       "Room-temperature thawing (countertop, loading dock) is STRICTLY PROHIBITED.",
@@ -1832,7 +1832,7 @@
     "category": "Receiving & Storage",
     "revision": 2,
     "effectiveDate": "June 29, 2026",
-    "pdfUrl": "/assets/aistudio/IKQAP_011__Storage_Hierarchy_Policy.docx_b051efa8.pdf",
+    "pdfUrl": "/api/documents/pdf/IKQAP_011__Storage_Hierarchy_Policy.docx_b051efa8.pdf",
     "summary": "5S storage framework and vertical refrigeration hierarchy across chillers, hotpot service counters, dry goods racking, and chemicals. Enforces top-to-bottom storage order (RTE on top, fresh produce middle, raw proteins bottom) and 6-inch floor clearance.",
     "keyTakeaways": [
       "5S Storage Framework: Sort (Seiri), Set in Order (Seiton), Shine (Seiso), Standardize (Seiketsu), Sustain (Shitsuke).",
@@ -2003,7 +2003,7 @@
     "category": "Uniform & Visitor",
     "revision": 2,
     "effectiveDate": "July 13, 2026",
-    "pdfUrl": "/assets/aistudio/IKQAP_012__Personal_Hygiene_and_Uniform_Policy.docx_4a26520d.pdf",
+    "pdfUrl": "/api/documents/pdf/IKQAP_012__Personal_Hygiene_and_Uniform_Policy.docx_4a26520d.pdf",
     "summary": "Comprehensive grooming, attire, uniform specifications by department (Head Office, Managers, FOH Servers/Cashiers/Dispatchers, BOH Kitchen/Dishwasher, Maintenance), footwear standards, and progressive corrective action ladder.",
     "keyTakeaways": [
       "Grooming Standards: Daily bathing, deodorant, clean trimmed nails, no heavy scents/perfumes, hair enclosed in nets/caps, facial hair trimmed or snooded.",
@@ -2134,7 +2134,7 @@
     "category": "Uniform & Visitor",
     "revision": 1,
     "effectiveDate": "July 13, 2026",
-    "pdfUrl": "/assets/aistudio/IKQAP_013__Visitor_and_Contractor_Policy.docx_e771ab1b.pdf",
+    "pdfUrl": "/api/documents/pdf/IKQAP_013__Visitor_and_Contractor_Policy.docx_e771ab1b.pdf",
     "summary": "Strict visitor regulation framework protecting facility security and food safety. Outlines mandatory health screening, button count inspections, empty-pocket policies, prohibition of personal electronic gadgets, and visitor logbook signing.",
     "keyTakeaways": [
       "Scope: Applies to business partners, contractors, government officials, suppliers, and personal guests.",
@@ -2227,7 +2227,7 @@
     "category": "Operations & Maintenance",
     "revision": 2,
     "effectiveDate": "July 6, 2026",
-    "pdfUrl": "/assets/aistudio/IKQAP_014__Preventive_Maintenance_Policy.docx_77f9dbf5.pdf",
+    "pdfUrl": "/api/documents/pdf/IKQAP_014__Preventive_Maintenance_Policy.docx_77f9dbf5.pdf",
     "summary": "Governs maintenance of production lines, high-capacity chillers, and mechanical systems. Highlights the Master Maintenance Schedule (MMS), NSF H1 food-grade lubricants, NIST calibration traceability, Orange Tag product hold, and the 4-step Clean Break protocol.",
     "keyTakeaways": [
       "Master Maintenance Schedule (MMS): Prioritizes Critical Equipment housing Time/Temperature Control for Safety (TCS) foods.",
@@ -2331,7 +2331,7 @@
     "category": "Sanitation & Pest",
     "revision": 1,
     "effectiveDate": "July 13, 2026",
-    "pdfUrl": "/assets/aistudio/IKQAP_015__Towel_Management_Policy.docx_d813b799.pdf",
+    "pdfUrl": "/api/documents/pdf/IKQAP_015__Towel_Management_Policy.docx_d813b799.pdf",
     "summary": "Absolute segregation framework for service and cleaning towels across Imperial Kitchen Group Inc. Enforces the 5-color matrix (White = Clean Wares, Yellow = Handwash Sinks, Blue = FOH Dining, Green = Kitchen/Prep, Red = Restrooms ONLY), in-use submersion, and thermal laundering.",
     "keyTakeaways": [
       "Color Coding Matrix:",
@@ -2499,7 +2499,7 @@
     "category": "Corporate & Quality",
     "revision": 1,
     "effectiveDate": "June 28, 2026",
-    "pdfUrl": "/assets/aistudio/IKQAP_016__Record_Retention_Policy.docx_bc78ff83.pdf",
+    "pdfUrl": "/api/documents/pdf/IKQAP_016__Record_Retention_Policy.docx_bc78ff83.pdf",
     "summary": "Standardized retention timelines and disposal protocols under RA 10611 for food safety management system (FSMS) documents, including daily temperature logs (1 yr), supplier COAs (2 yrs/shelf life+6mo), sanitation reports (2 yrs), and incident/audit logs (3 yrs).",
     "keyTakeaways": [
       "Traceability & Supplier Records: Delivery receipts, invoices, COAs, import permits retained for 2 years or product shelf life + 6 months (whichever is longer).",
@@ -2624,7 +2624,7 @@
     "category": "Operations & Maintenance",
     "revision": 2,
     "effectiveDate": "July 13, 2026",
-    "pdfUrl": "/assets/aistudio/IKQAP_017__Glass_and_Brittle_Plastic_Policy.docx_32eed9fe.pdf",
+    "pdfUrl": "/api/documents/pdf/IKQAP_017__Glass_and_Brittle_Plastic_Policy.docx_32eed9fe.pdf",
     "summary": "Eliminates foreign body physical contamination from glass, ceramic, and brittle plastics. Enforces zero personal glass in food zones, master glass register with shatterproof covers, and the 4-step Breakage Protocol with 3-meter quarantine radius.",
     "keyTakeaways": [
       "Zero Personal Glass: Drinking glasses, mirrors, glass perfume/cologne bottles are strictly banned from food preparation zones.",
@@ -2723,7 +2723,7 @@
     "category": "Corporate & Quality",
     "revision": 4,
     "effectiveDate": "July 13, 2026",
-    "pdfUrl": "/assets/aistudio/IKQAP_018__Good_Manufacturing_Practices.docx_b46b6303.pdf",
+    "pdfUrl": "/api/documents/pdf/IKQAP_018__Good_Manufacturing_Practices.docx_b46b6303.pdf",
     "summary": "The foundational Good Manufacturing Practices (GMP) framework for the FSMS. Enforces the 40–60 second 6-step handwashing protocol, restroom Double Wash method, comfort room self-closing isolation, twice-per-shift surface sanitizing, and bifurcated competency verification.",
     "keyTakeaways": [
       "Universal Scope: Applies to all employees, contractors, visitors across receiving, storage, commissary, line prep, and dining.",
@@ -2845,7 +2845,7 @@
     "category": "Corporate & Quality",
     "revision": 1,
     "effectiveDate": "June 28, 2026",
-    "pdfUrl": "/assets/aistudio/IKQAP_019__Food_fraud.docx_62d15544.pdf",
+    "pdfUrl": "/api/documents/pdf/IKQAP_019__Food_fraud.docx_62d15544.pdf",
     "summary": "Prevents Economically Motivated Adulteration (EMA) and mandates strict Truth in Menu compliance under RA 10611 and ISO/TS 22002-2:2013. Regulates species substitution (Wagyu, Angus, premium seafood) and unauthorized ingredient swaps.",
     "keyTakeaways": [
       "Truth in Menu Mandate: All descriptions of origin, grade, cut, and branding must be 100% accurate.",
@@ -2937,7 +2937,7 @@
     "category": "Operations & Maintenance",
     "revision": 2,
     "effectiveDate": "June 28, 2026",
-    "pdfUrl": "/assets/aistudio/IKQAP_020__Equipment_Calibration_Policy.docx_53e9f65d.pdf",
+    "pdfUrl": "/api/documents/pdf/IKQAP_020__Equipment_Calibration_Policy.docx_53e9f65d.pdf",
     "summary": "Rigorous verification and calibration protocols for measuring tools (weighing scales, probe thermometers, infrared sensors, chiller gauges). Defines daily ice-point (0°C) and boiling-point (100°C) verification methods, ±2°C / ±2g tolerances, and correction factor calculations.",
     "keyTakeaways": [
       "Pre-Use Verification: Probe thermometers verified daily using Ice-Point (0°C) or Boiling-Point (100°C) methods.",
@@ -3109,7 +3109,7 @@
     "category": "Receiving & Storage",
     "revision": 0,
     "effectiveDate": "November 27, 2026",
-    "pdfUrl": "/assets/aistudio/IKQAP_021__Good_Warehousing_Practices.docx_125e7fb4.pdf",
+    "pdfUrl": "/api/documents/pdf/IKQAP_021__Good_Warehousing_Practices.docx_125e7fb4.pdf",
     "summary": "Rigorous compliance standards for central and regional warehousing facilities. Covers perimeter security, pest exclusion, relative humidity and HVAC monitoring, shatterproof lighting, floor markings, stable interlocking pallet stacking, and daily MHE safety checklists.",
     "keyTakeaways": [
       "Comprehensive Warehousing Reach: Cold storage units, dry goods zones, staging areas, loading bays, and 3PL logistics.",
@@ -3207,7 +3207,7 @@
     "category": "Uniform & Visitor",
     "revision": 2,
     "effectiveDate": "June 22, 2026",
-    "pdfUrl": "/assets/aistudio/IKQA-SOP_001__Handwashing.docx_04f3bb68.pdf",
+    "pdfUrl": "/api/documents/pdf/IKQA-SOP_001__Handwashing.docx_04f3bb68.pdf",
     "summary": "Scientifically validated 6-step hand hygiene methodology lasting 40 to 60 seconds. Mandates the restroom Double Wash Method, strict prohibition of bar soap, critical control points (CCPs), and automatic adulteration/disposal of food handled during hygiene breaches.",
     "keyTakeaways": [
       "Six-Step 40–60 Second Technique: Wet hands with potable water -> Apply liquid antimicrobial soap -> Rub vigorously for 20s+ (40–60s total procedure: backs, wrists, webbing, nails) -> Rinse thoroughly -> Dry with paper towel/air dryer -> Turn off tap using towel.",
@@ -3391,7 +3391,7 @@
     "category": "Uniform & Visitor",
     "revision": 2,
     "effectiveDate": "June 29, 2026",
-    "pdfUrl": "/assets/aistudio/IKQA-SOP_002__Personnel_Hygiene.docx_1f59d19a.pdf",
+    "pdfUrl": "/api/documents/pdf/IKQA-SOP_002__Personnel_Hygiene.docx_1f59d19a.pdf",
     "summary": "Harmonizes personnel appearance, personal cleanliness, and health reporting. Defines the strict jewelry restriction (plain wedding band only), beard snood rules (>1.25cm / 0.5in), exclusion vs restriction health actions, and the Stop-and-Discard product protocol.",
     "keyTakeaways": [
       "Daily Hygiene: Daily bathing/showering; nails kept short, clean, and trimmed; polish, acrylics, and false nails strictly prohibited.",
@@ -3525,7 +3525,7 @@
     "category": "Sanitation & Pest",
     "revision": 2,
     "effectiveDate": "June 29, 2026",
-    "pdfUrl": "/assets/aistudio/IKQA-SOP_003__Integrated_Pest_Management.docx_feeb52b5.pdf",
+    "pdfUrl": "/api/documents/pdf/IKQA-SOP_003__Integrated_Pest_Management.docx_feeb52b5.pdf",
     "summary": "Systematic non-chemical and chemical IPM program combating rodents, cockroaches, flies, and ants. Mandates 6mm door sweep limits, 16-mesh window screens, 15cm floor clearance, 45cm wall clearance in dry storage, electronic fly killers (EFKs), and emergency flush-out protocols.",
     "keyTakeaways": [
       "Physical Prevention: Door sweeps maintained with gap ≤6mm to stop rodent entry; windows fitted with 16-mesh screens; utility penetrations sealed with SS mesh or concrete.",
@@ -3646,7 +3646,7 @@
     "category": "Receiving & Storage",
     "revision": 2,
     "effectiveDate": "June 29, 2026",
-    "pdfUrl": "/assets/aistudio/IKQA-SOP_004__Storage_First_In__First_Out_and_First_Expiry__First_Out.docx_1563eef9.pdf",
+    "pdfUrl": "/api/documents/pdf/IKQA-SOP_004__Storage_First_In__First_Out_and_First_Expiry__First_Out.docx_1563eef9.pdf",
     "summary": "Inventory rotation framework enforcing First-In, First-Out (FIFO) and First-Expiry, First-Out (FEFO). Codifies that FEFO always overrides FIFO, mandates back-to-front stocking, discard dates on in-house prep sub-assemblies, and logging in the IQAF-007 Spoilage/Waste Tracker.",
     "keyTakeaways": [
       "FEFO Overrides FIFO: Products with the closest expiration date must ALWAYS be placed at the front and used first, regardless of arrival date.",
@@ -3757,7 +3757,7 @@
     "category": "Receiving & Storage",
     "revision": 1,
     "effectiveDate": "June 29, 2026",
-    "pdfUrl": "/assets/aistudio/IKQA-SOP_005__Product_Recall_and_Traceability__For_supplies_.docx_44a2cc9f.pdf",
+    "pdfUrl": "/api/documents/pdf/IKQA-SOP_005__Product_Recall_and_Traceability__For_supplies_.docx_44a2cc9f.pdf",
     "summary": "Execution framework for the \"one step back, one step forward\" traceability mandate under RA 10611. Outlines receiving log requirements, sub-recipe lot tracking, POS consumer mapping, 3-step recall execution (Stop, Quarantine, Inventory Reconciliation), regulatory reporting, and mandatory 4-hour annual mock recalls.",
     "keyTakeaways": [
       "One Step Back: Every delivery recorded in Receiving Log with Supplier Name, Date, Description, Lot/Batch Number, Expiration Date, DR Number.",
@@ -3861,7 +3861,7 @@
     "category": "Corporate & Quality",
     "revision": 2,
     "effectiveDate": "June 29, 2026",
-    "pdfUrl": "/assets/aistudio/IKQA-SOP_006__Employee_Training.docx_f8d59767.pdf",
+    "pdfUrl": "/api/documents/pdf/IKQA-SOP_006__Employee_Training.docx_f8d59767.pdf",
     "summary": "Three-phase workforce competency framework (New Hire Induction, Role-Specific Technical Training, Annual Refresher). Establishes bifurcated assessments (written/digital quizzes + practical observation), the Talent and Capability Matrix, and sign-off archiving.",
     "keyTakeaways": [
       "Three Training Phases: 1. New Hire Induction (orientation & food safety basics before active shifts); 2. Role-Specific Training (HACCP, equipment, POS); 3. Annual Refresher & Compliance.",
@@ -3960,7 +3960,7 @@
     "category": "Corporate & Quality",
     "revision": 1,
     "effectiveDate": "June 28, 2026",
-    "pdfUrl": "/assets/aistudio/IKQA-SOP_007__Crisis_Management.docx_9f60e2da.pdf",
+    "pdfUrl": "/api/documents/pdf/IKQA-SOP_007__Crisis_Management.docx_9f60e2da.pdf",
     "summary": "Rapid-response protocol for food safety emergencies (foodborne illness outbreaks, physical contamination, chemical hazards, or health office shutdowns). Outlines the Crisis Management Team hierarchy, 3 phases of management, Disciplinary Matrix with 30-day preventive suspensions, and 14-shift probation.",
     "keyTakeaways": [
       "CMT Response Hierarchy: President/Owner (Crisis Director) -> VP (Deputy Director) -> FSCO/QA (Facilitator) -> Operations Manager, SCM Manager, Area Manager, L&D Manager.",
@@ -4092,7 +4092,7 @@
     "category": "Uniform & Visitor",
     "revision": 2,
     "effectiveDate": "June 29, 2026",
-    "pdfUrl": "/assets/aistudio/IKQA-SOP_008_Personal_Effects.docx_f77011f7.pdf",
+    "pdfUrl": "/api/documents/pdf/IKQA-SOP_008_Personal_Effects.docx_f77011f7.pdf",
     "summary": "Controls restricting personal belongings, outside food, cosmetics, and jewelry in food zones. Enforces Bare Below the Elbows, bans false eyelashes and loose glitter, prohibits personal mobile phones on line, and mandates company-approved tumblers stored on lower designated shelves.",
     "keyTakeaways": [
       "Locker Storage: All personal effects (money, coins, bags, e-cigarettes, nail clippers) must be locked in employee lockers before washing hands and entering kitchen.",
@@ -4204,7 +4204,7 @@
     "category": "Sanitation & Pest",
     "revision": 3,
     "effectiveDate": "June 29, 2026",
-    "pdfUrl": "/assets/aistudio/IKQA-SOP_009_Waste_Management.docx_3cd82a1e.pdf",
+    "pdfUrl": "/api/documents/pdf/IKQA-SOP_009_Waste_Management.docx_3cd82a1e.pdf",
     "summary": "Compliant waste segregation and disposal under RA 9003 and RA 6969. Mandates segregation at source (biodegradable, non-biodegradable, recyclables, hazardous), pre-treatment of food production rejects (crushing/pulverizing + sanitizer), intellectual property protection (defacing Jiangnan branding on boxes), and DENR-accredited hauler protocols.",
     "keyTakeaways": [
       "Regulatory Alignment: Full compliance with RA 9003 (Ecological Solid Waste) and RA 6969 (Toxic Substances & Hazardous Wastes).",
@@ -4320,7 +4320,7 @@
     "category": "Operations & Maintenance",
     "revision": 0,
     "effectiveDate": "June 29, 2026",
-    "pdfUrl": "/assets/aistudio/IKQA-SOP_010__Cross-Contamination.docx_61777ef8.pdf",
+    "pdfUrl": "/api/documents/pdf/IKQA-SOP_010__Cross-Contamination.docx_61777ef8.pdf",
     "summary": "Master 11-page SOP establishing hardware color-coding matrices (cutting boards, towels, meat serving plates), the 15-minute intake cold chain rule, chronological batching sequences, cooking line boundaries, and allergen segregation protocols across Warehouse, Commissary, and Stores.",
     "keyTakeaways": [
       "Cutting Board Color Matrix: Red = Raw Meat; Yellow = Raw Poultry; Blue = Raw Seafood; Green = Produce; Brown = Dairy & Cooked Foods; White = Allergen-Free Orders ONLY.",
@@ -4482,7 +4482,7 @@
     "category": "Receiving & Storage",
     "revision": 0,
     "effectiveDate": "October 01, 2026",
-    "pdfUrl": "/assets/aistudio/IKQA-SOP_011__Food_Retention_Sample.docx_cb9b1c97.pdf",
+    "pdfUrl": "/api/documents/pdf/IKQA-SOP_011__Food_Retention_Sample.docx_cb9b1c97.pdf",
     "summary": "Mandatory daily collection, labeling, storage, and disposal of food retention samples across all branches and commissary. Defines sampling portions (broths 100-150mL, meats 100g, sauces 100g, ice cream 100mL, service water 250mL, ice 100g), 5-7 days holding period at ≤4°C or ≤-18°C, and vacuum-sealed packaging.",
     "keyTakeaways": [
       "Universal Compliance: Daily retention sampling is compulsory across all branches regardless of sales volume or guest traffic.",
@@ -4662,7 +4662,7 @@
     "category": "Operations & Maintenance",
     "revision": 0,
     "effectiveDate": "October 12, 2026",
-    "pdfUrl": "/assets/aistudio/IKQA-SOP_012__Cutting_and_Portioning_Luncheon_Meat_Using_a_Wire_Slicer.docx_cc8eb461.pdf",
+    "pdfUrl": "/api/documents/pdf/IKQA-SOP_012__Cutting_and_Portioning_Luncheon_Meat_Using_a_Wire_Slicer.docx_cc8eb461.pdf",
     "summary": "Standardized procedure for safe, hygienic, uniform cutting and portioning of luncheon meat using a wire slicer. Ensures consistent slice thickness, portion control, presentation standards, pre-operational wire inspections, and post-shift sanitation.",
     "keyTakeaways": [
       "Wire Slicer Inspection: Inspect wire slicer prior to use; report damaged, slack, or frayed slicing wires immediately.",

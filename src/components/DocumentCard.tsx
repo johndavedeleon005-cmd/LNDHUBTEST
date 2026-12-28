@@ -1,5 +1,5 @@
 import React from 'react';
-import { FoodSafetyDoc } from '../types/foodSafety';
+import { FoodSafetyDoc, SopAcknowledgmentRecord } from '../types/foodSafety';
 import {
   Bookmark,
   Headphones,
@@ -15,8 +15,12 @@ interface DocumentCardProps {
   isBookmarked: boolean;
   onToggleBookmark: (id: string, e: React.MouseEvent) => void;
   isRead: boolean;
+  ackStatus?: 'current' | 'outdated' | 'unread';
+  ackRecord?: SopAcknowledgmentRecord;
   onQuickTTS: (doc: FoodSafetyDoc, e: React.MouseEvent) => void;
   onOpenPdf: (doc: FoodSafetyDoc, e: React.MouseEvent) => void;
+  matchSource?: string;
+  matchSnippet?: string;
 }
 
 export const DocumentCard: React.FC<DocumentCardProps> = ({
@@ -25,9 +29,14 @@ export const DocumentCard: React.FC<DocumentCardProps> = ({
   isBookmarked,
   onToggleBookmark,
   isRead,
+  ackStatus,
+  ackRecord,
   onQuickTTS,
   onOpenPdf,
+  matchSource,
+  matchSnippet,
 }) => {
+  const effectiveAckStatus = ackStatus ?? (isRead ? 'current' : 'unread');
   return (
     <article
       onClick={() => onSelect(doc)}
@@ -52,12 +61,23 @@ export const DocumentCard: React.FC<DocumentCardProps> = ({
             )}
             <span aria-hidden="true">·</span>
             <span className="font-mono tabular-nums">Rev {doc.revision}</span>
-            {isRead && (
+            {effectiveAckStatus === 'current' && (
               <>
                 <span aria-hidden="true">·</span>
                 <span className="inline-flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-400">
                   <CheckCircle2 className="w-3 h-3" />
-                  <span>Reviewed</span>
+                  <span>Signed Rev {ackRecord?.revision ?? doc.revision}</span>
+                </span>
+              </>
+            )}
+            {effectiveAckStatus === 'outdated' && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="inline-flex items-center gap-1 font-bold text-amber-700 dark:text-amber-400">
+                  <AlertTriangle className="w-3 h-3" />
+                  <span>
+                    Updated · Re-sign (Rev {ackRecord?.revision ?? '?'}→{doc.revision})
+                  </span>
                 </span>
               </>
             )}
@@ -90,6 +110,18 @@ export const DocumentCard: React.FC<DocumentCardProps> = ({
         <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 line-clamp-2 leading-relaxed">
           {doc.summary}
         </p>
+
+        {/* Full-Text Deep Match Excerpt (shown when search hits inside sections/tables/rules) */}
+        {matchSnippet && (
+          <div className="px-2.5 py-1.5 rounded-lg bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/40 text-[11px] text-amber-950 dark:text-amber-200 leading-snug">
+            {matchSource && (
+              <span className="font-bold uppercase tracking-wider text-[10px] text-amber-800 dark:text-amber-300 mr-1.5">
+                {matchSource}:
+              </span>
+            )}
+            <span className="line-clamp-2">{matchSnippet}</span>
+          </div>
+        )}
 
         {/* Subtle Critical Control Rule Note */}
         {doc.quickRules && doc.quickRules.length > 0 && (

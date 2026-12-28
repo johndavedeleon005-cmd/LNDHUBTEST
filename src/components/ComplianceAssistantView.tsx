@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { TTSService } from '../services/ttsService';
 import { generateLocalComplianceResponse } from '../services/localComplianceResponder';
+import { buildApiUrl, getAuthHeaders } from '../services/authAndUploadService';
 
 interface Message {
   id: string;
@@ -168,9 +169,9 @@ Ask me any question about the Receptionist Task Checklist (greeting scripts, ₱
 
     try {
       // Use streaming SSE endpoint for instant token delivery
-      const res = await fetch('/api/chat/stream', {
+      const res = await fetch(buildApiUrl('/api/chat/stream'), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({
           message: q,
           history: currentHistory,
@@ -237,9 +238,9 @@ Ask me any question about the Receptionist Task Checklist (greeting scripts, ₱
       console.warn('Streaming fetch failed, falling back to standard Q&A:', err);
 
       try {
-        const fallbackRes = await fetch('/api/compliance-assistant', {
+        const fallbackRes = await fetch(buildApiUrl('/api/compliance-assistant'), {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
           body: JSON.stringify({
             question: q,
             speedMode,
